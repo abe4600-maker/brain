@@ -1,0 +1,2835 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CORTEX FORGE — 脳アップデート鍛錬システム</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg-main: #060e1c;
+      --bg-panel: #0c192e;
+      --bg-card: #112340;
+      --bg-input: #081324;
+      --border-dim: #1d3a66;
+      --border-bright: #2e67b8;
+      --accent: #38bdf8;
+      --accent-strong: #0284c7;
+      --accent-glow: rgba(56, 189, 248, 0.22);
+      --text-main: #e6f1ff;
+      --text-sub: #8fb3db;
+      --text-muted: #5b7fa6;
+      --danger: #ff4d6d;
+      --danger-bg: rgba(255, 77, 109, 0.16);
+      --success: #22d3ee;
+      --warn: #fbbf24;
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --radius-sm: 7px;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top, #0f2447 0%, var(--bg-main) 60%);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      line-height: 1.55;
+      min-height: 100vh;
+      padding-bottom: 84px;
+    }
+
+    /* ヘッダー */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(6, 14, 28, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-dim);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #0284c7, #38bdf8);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 0.85rem;
+      color: #041021;
+      box-shadow: 0 0 16px var(--accent-glow);
+      font-family: var(--font-mono);
+    }
+
+    .brand-title {
+      font-size: 0.98rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--accent);
+    }
+
+    .brand-sub {
+      font-size: 0.68rem;
+      color: var(--text-sub);
+      font-family: var(--font-mono);
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    /* ナビゲーション */
+    .top-nav {
+      display: flex;
+      overflow-x: auto;
+      gap: 6px;
+      padding: 8px 12px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border-dim);
+      scrollbar-width: none;
+    }
+    .top-nav::-webkit-scrollbar { display: none; }
+
+    .nav-pill {
+      flex: 0 0 auto;
+      background: var(--bg-card);
+      color: var(--text-sub);
+      border: 1px solid var(--border-dim);
+      border-radius: 999px;
+      padding: 7px 13px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .nav-pill.active {
+      background: linear-gradient(135deg, var(--accent-strong), var(--accent));
+      color: #041122;
+      border-color: var(--accent);
+      box-shadow: 0 0 12px var(--accent-glow);
+    }
+
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 40;
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      background: rgba(8, 19, 36, 0.96);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border-dim);
+      padding: 4px 2px calc(4px + env(safe-area-inset-bottom));
+    }
+
+    .b-nav-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 0.64rem;
+      font-weight: 600;
+      padding: 6px 2px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      cursor: pointer;
+    }
+
+    .b-nav-btn span.ico {
+      font-size: 0.95rem;
+      font-family: var(--font-mono);
+    }
+
+    .b-nav-btn.active {
+      color: var(--accent);
+    }
+
+    /* メインコンテナ */
+    .container {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 14px 14px 24px;
+    }
+
+    .page {
+      display: none;
+      animation: fadeIn 0.2s ease;
+    }
+
+    .page.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* パネル・カード */
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-dim);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    }
+
+    .panel-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin: 0 0 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border-dim);
+    }
+
+    .panel-title .code {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--text-sub);
+      background: var(--bg-input);
+      border: 1px solid var(--border-dim);
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-dim);
+      border-radius: var(--radius-md);
+      padding: 13px;
+      margin-bottom: 10px;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .card-title {
+      font-weight: 700;
+      font-size: 0.95rem;
+      color: var(--text-main);
+    }
+
+    /* フォーム要素・カレンダー入力 */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 11px;
+    }
+
+    @media (min-width: 640px) {
+      .form-grid.two-col {
+        grid-template-columns: 1fr 1fr;
+      }
+      .form-grid.three-col {
+        grid-template-columns: 1fr 1fr 1fr;
+      }
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-sub);
+    }
+
+    .date-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    input[type="date"],
+    input[type="datetime-local"],
+    select,
+    textarea {
+      width: 100%;
+      min-height: 40px;
+      background: var(--bg-input);
+      color: var(--text-main);
+      border: 1px solid var(--border-dim);
+      border-radius: var(--radius-sm);
+      padding: 9px 11px;
+      font-size: 0.88rem;
+      font-family: var(--font-sans);
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    input[type="date"],
+    input[type="datetime-local"] {
+      color-scheme: dark;
+      font-family: var(--font-mono);
+      cursor: pointer;
+    }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    textarea {
+      min-height: 76px;
+      resize: vertical;
+    }
+
+    /* ボタン */
+    button {
+      font-family: var(--font-sans);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: linear-gradient(135deg, var(--accent-strong), var(--accent));
+      color: #031021;
+      border: none;
+      border-radius: var(--radius-sm);
+      padding: 9px 14px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s, opacity 0.15s;
+    }
+
+    .btn:active { transform: scale(0.98); }
+
+    .btn-outline {
+      background: var(--bg-input);
+      color: var(--accent);
+      border: 1px solid var(--border-bright);
+    }
+
+    .btn-danger {
+      background: var(--danger-bg);
+      color: var(--danger);
+      border: 1px solid rgba(255, 77, 109, 0.45);
+    }
+
+    .btn-success {
+      background: linear-gradient(135deg, #0891b2, #22d3ee);
+      color: #031521;
+    }
+
+    .btn-sm {
+      padding: 5px 10px;
+      font-size: 0.75rem;
+      border-radius: 6px;
+      min-height: 32px;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    /* バッジ・ステータス */
+    .tag {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      font-family: var(--font-mono);
+    }
+
+    .tag-warn {
+      background: rgba(251, 191, 36, 0.15);
+      color: var(--warn);
+      border-color: rgba(251, 191, 36, 0.4);
+    }
+
+    .overdue-badge {
+      display: inline-block;
+      color: #ff6b85;
+      background: var(--danger-bg);
+      border: 1px solid var(--danger);
+      font-weight: 800;
+      font-size: 0.74rem;
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+
+    .overdue-text {
+      color: var(--danger);
+      font-weight: 700;
+    }
+
+    /* プログレスバー */
+    .progress-wrap {
+      background: var(--bg-input);
+      border: 1px solid var(--border-dim);
+      border-radius: 999px;
+      height: 12px;
+      overflow: hidden;
+      margin: 6px 0;
+    }
+
+    .progress-bar {
+      height: 100%;
+      background: linear-gradient(90deg, #0284c7, #38bdf8, #22d3ee);
+      transition: width 0.25s ease;
+    }
+
+    .kpi-summary-box {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-dim);
+      border-radius: var(--radius-md);
+      padding: 10px;
+      margin: 10px 0;
+      text-align: center;
+    }
+
+    .kpi-stat-label {
+      font-size: 0.68rem;
+      color: var(--text-sub);
+    }
+
+    .kpi-stat-val {
+      font-size: 1rem;
+      font-weight: 800;
+      font-family: var(--font-mono);
+      color: var(--accent);
+    }
+
+    /* チェックリスト */
+    .check-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-dim);
+      border-radius: var(--radius-sm);
+      padding: 9px;
+      max-height: 190px;
+      overflow-y: auto;
+    }
+
+    .check-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+
+    .check-item input {
+      width: auto;
+      min-height: auto;
+      margin-top: 3px;
+      accent-color: var(--accent);
+    }
+
+    /* サブボックス */
+    .sub-box {
+      background: var(--bg-input);
+      border: 1px dashed var(--border-bright);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      margin-top: 8px;
+    }
+
+    .rule-note {
+      font-size: 0.78rem;
+      color: var(--success);
+      background: rgba(34, 211, 238, 0.08);
+      border-left: 3px solid var(--success);
+      padding: 6px 10px;
+      border-radius: 4px;
+      margin: 6px 0;
+    }
+
+    .formula-box {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--accent);
+      background: var(--bg-input);
+      border: 1px solid var(--border-dim);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      margin-top: 6px;
+    }
+
+    .chart-box {
+      background: var(--bg-input);
+      border: 1px solid var(--border-dim);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    .chart-canvas-wrap {
+      position: relative;
+      height: 230px;
+      width: 100%;
+    }
+
+    .empty-msg {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.84rem;
+      padding: 20px 10px;
+      border: 1px dashed var(--border-dim);
+      border-radius: var(--radius-md);
+    }
+
+    /* トースト通知 */
+    .toast {
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-16px);
+      background: #0d2b52;
+      color: var(--text-main);
+      border: 1px solid var(--accent);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.22s ease;
+      max-width: 92vw;
+      text-align: center;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .toast.error {
+      background: #3b0d19;
+      border-color: var(--danger);
+      color: #ffd6de;
+    }
+
+    /* モーダル */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(3, 8, 18, 0.84);
+      backdrop-filter: blur(6px);
+      display: none;
+      overflow-y: auto;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: block;
+    }
+
+    .modal-content {
+      max-width: 820px;
+      margin: 12px auto 40px;
+      background: var(--bg-panel);
+      border: 1px solid var(--accent);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.7);
+    }
+
+    .mono { font-family: var(--font-mono); }
+    .sub-text { font-size: 0.8rem; color: var(--text-sub); }
+  </style>
+</head>
+<body>
+
+  <!-- ヘッダー -->
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-badge">CF</div>
+      <div>
+        <div class="brand-title">CORTEX FORGE</div>
+        <div class="brand-sub">BRAIN UPDATE SYSTEM // LOCAL PERSIST</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="btn btn-outline btn-sm" onclick="exportData()">出力</button>
+      <button class="btn btn-outline btn-sm" onclick="document.getElementById('importFile').click()">読込</button>
+      <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)" />
+    </div>
+  </header>
+
+  <!-- 上部ナビ -->
+  <nav class="top-nav" id="topNav">
+    <button class="nav-pill active" data-page="learn" onclick="switchPage('learn')">1. 脳学習・活用</button>
+    <button class="nav-pill" data-page="project" onclick="switchPage('project')">2. 鍛錬設計</button>
+    <button class="nav-pill" data-page="record" onclick="switchPage('record')">3. 鍛錬記録</button>
+    <button class="nav-pill" data-page="analyze" onclick="switchPage('analyze')">4. 分析</button>
+    <button class="nav-pill" data-page="complete" onclick="switchPage('complete')">5. 完了登録</button>
+    <button class="nav-pill" data-page="ren" onclick="switchPage('ren')">6. 錬（れん）</button>
+  </nav>
+
+  <!-- トースト -->
+  <div id="toast" class="toast"></div>
+
+  <main class="container">
+
+    <!-- ==================== 1. 脳学習・活用 ==================== -->
+    <section id="page-learn" class="page active">
+      <div class="panel">
+        <div class="panel-title">
+          <span>脳学習内容の登録</span>
+          <span class="code">LEARN LOG</span>
+        </div>
+        <form id="learnForm" onsubmit="saveLearn(event)">
+          <input type="hidden" id="learnEditId" />
+          <div class="form-grid two-col">
+            <div class="field">
+              <label>登録日時（端末日時自動取得・カレンダー選択可）</label>
+              <div class="date-row">
+                <input type="datetime-local" id="learnDt" required onclick="tryOpenPicker(this)" />
+                <button type="button" class="btn btn-outline btn-sm" onclick="setNowDt('learnDt')">現在</button>
+              </div>
+            </div>
+            <div class="field">
+              <label>学習テーマ・タイトル</label>
+              <input type="text" id="learnTitle" placeholder="例：認知バイアスと事前熟考の整理" required />
+            </div>
+          </div>
+          <div class="field" style="margin-top:10px;">
+            <label>脳学習内容（インプット・気づき）</label>
+            <textarea id="learnContent" placeholder="学んだ知識、構造、原理原則などを記録..." required></textarea>
+          </div>
+
+          <div class="sub-box">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <label style="font-size:0.82rem; font-weight:700; color:var(--accent);">活用できそうなもの（複数登録可）</label>
+              <button type="button" class="btn btn-outline btn-sm" onclick="addAppInput()">＋ 活用候補を追加</button>
+            </div>
+            <div id="learnAppInputs" style="margin-top:8px; display:flex; flex-direction:column; gap:7px;"></div>
+          </div>
+
+          <div class="btn-row">
+            <button type="submit" class="btn" id="learnSubmitBtn">脳学習を登録</button>
+            <button type="button" class="btn btn-outline" onclick="resetLearnForm()">新規クリア</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">
+          <span>登録済み 脳学習＆活用ストック</span>
+          <span class="code" id="learnCountBadge">0件</span>
+        </div>
+        <div id="learnList"></div>
+      </div>
+    </section>
+
+    <!-- ==================== 2. 鍛錬（プロジェクト）設計 ==================== -->
+    <section id="page-project" class="page">
+      <div class="panel">
+        <div class="panel-title">
+          <span id="projFormTitle">鍛錬（プロジェクト）作成・編集</span>
+          <span class="code">FORGE DESIGN</span>
+        </div>
+        <form id="projectForm" onsubmit="saveProject(event)">
+          <input type="hidden" id="projEditId" />
+
+          <div class="form-grid two-col">
+            <div class="field">
+              <label>プロジェクト名</label>
+              <input type="text" id="projName" placeholder="例：商談中の即断即決＆仮説検証鍛錬" required />
+            </div>
+            <div class="field">
+              <label>区分（選択式＋新規追加可能）</label>
+              <div style="display:flex; gap:6px;">
+                <select id="projCategorySelect" style="flex:1;"></select>
+                <input type="text" id="projCategoryNew" placeholder="新規区分を入力" style="flex:1;" />
+              </div>
+            </div>
+          </div>
+
+          <div class="form-grid two-col" style="margin-top:10px;">
+            <div class="field">
+              <label>目的</label>
+              <input type="text" id="projPurpose" placeholder="脳のどの回路・思考習慣をアップデートするか" required />
+            </div>
+            <div class="field">
+              <label>全体完了日（カレンダー選択・任意）</label>
+              <div class="date-row">
+                <input type="date" id="projCompletedDate" onclick="tryOpenPicker(this)" />
+                <button type="button" class="btn btn-outline btn-sm" onclick="clearDateField('projCompletedDate')">クリア</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="field" style="margin-top:10px;">
+            <label>内容概要</label>
+            <textarea id="projSummary" placeholder="鍛錬の進め方、ルール、期待する変化を記述..." required></textarea>
+          </div>
+
+          <div class="form-grid two-col" style="margin-top:10px;">
+            <div class="field">
+              <label>全体 開始日（カレンダー選択）</label>
+              <input type="date" id="projStartDate" required onclick="tryOpenPicker(this)" onchange="renderMilestoneDraftList()" />
+            </div>
+            <div class="field">
+              <label>全体 終了予定日（カレンダー選択）</label>
+              <input type="date" id="projEndDate" required onclick="tryOpenPicker(this)" onchange="renderMilestoneDraftList()" />
+            </div>
+          </div>
+
+          <!-- 脳学習の活用項目から選択 -->
+          <div class="field" style="margin-top:12px;">
+            <label>脳学習から「活用できそうなもの」を選択（複数可）</label>
+            <div id="projAppSelector" class="check-list"></div>
+          </div>
+
+          <!-- KPI数値設定（複数可・グラフ種別紐づけ） -->
+          <div class="sub-box">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+              <div>
+                <div style="font-size:0.84rem; font-weight:700; color:var(--accent);">KPI数値の複数設定＆グラフ登録</div>
+                <div class="sub-text">グラフ選択肢：折れ線グラフ / 相関図A / 相関図B / 円チャート1〜5</div>
+              </div>
+              <div style="display:flex; gap:6px;">
+                <button type="button" class="btn btn-outline btn-sm" onclick="renderProjectGraphPreview()">グラフ更新</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="addKpiDefRow()">＋ KPI項目を追加</button>
+              </div>
+            </div>
+            <div id="kpiDefList" style="margin-top:10px; display:flex; flex-direction:column; gap:10px;"></div>
+          </div>
+
+          <!-- 全体KPI自動積算表示 -->
+          <div class="kpi-summary-box">
+            <div>
+              <div class="kpi-stat-label">全体KPI（マイルストーン積算）</div>
+              <div class="kpi-stat-val" id="projTotalKpiPreview">0</div>
+            </div>
+            <div>
+              <div class="kpi-stat-label">実績KPI合計</div>
+              <div class="kpi-stat-val" id="projActualKpiPreview">0</div>
+            </div>
+            <div>
+              <div class="kpi-stat-label">全体KPI進捗率</div>
+              <div class="kpi-stat-val" id="projProgressPreview">0.0%</div>
+            </div>
+          </div>
+
+          <!-- マイルストーン複数登録 -->
+          <div class="sub-box">
+            <div style="font-size:0.84rem; font-weight:700; color:var(--accent); margin-bottom:8px;">
+              マイルストーン登録（全体の開始日〜終了予定日内のみ登録可・日付はカレンダー選択）
+            </div>
+            <div class="form-grid two-col">
+              <div class="field">
+                <label>マイルストーン名</label>
+                <input type="text" id="msName" placeholder="例：第1段階 基礎定着" />
+              </div>
+              <div class="field">
+                <label>KPI数値（目標/基準値）</label>
+                <input type="number" step="any" id="msKpi" placeholder="例：20" />
+              </div>
+            </div>
+            <div class="form-grid three-col" style="margin-top:8px;">
+              <div class="field">
+                <label>開始日（カレンダー）</label>
+                <input type="date" id="msStart" onclick="tryOpenPicker(this)" />
+              </div>
+              <div class="field">
+                <label>終了予定日（カレンダー）</label>
+                <input type="date" id="msEnd" onclick="tryOpenPicker(this)" />
+              </div>
+              <div class="field">
+                <label>完了日（カレンダー・任意）</label>
+                <input type="date" id="msCompleted" onclick="tryOpenPicker(this)" />
+              </div>
+            </div>
+            <div class="field" style="margin-top:8px;">
+              <label>KPIの数値ルール（例：1回実施ごとに+1、達成度1〜5点で入力など）</label>
+              <input type="text" id="msKpiRule" placeholder="マイルストーンのKPI数値ルールを入力" />
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-outline btn-sm" id="msAddBtn" onclick="addOrUpdateMilestone()">マイルストーンを追加</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="clearMilestoneInputs()">入力クリア</button>
+            </div>
+            <div id="milestoneDraftList" style="margin-top:10px;"></div>
+          </div>
+
+          <div class="btn-row" style="margin-top:14px;">
+            <button type="submit" class="btn" id="projSubmitBtn">鍛錬プロジェクトを保存</button>
+            <button type="button" class="btn btn-outline" onclick="resetProjectForm()">新規作成モードへ</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- 登録ページ内 グラフ表示 -->
+      <div class="panel">
+        <div class="panel-title">
+          <span>登録KPI＆グラフ プレビュー</span>
+          <span class="code">DESIGN CHARTS</span>
+        </div>
+        <label class="check-item" style="background:var(--bg-input); padding:8px 12px; border-radius:8px; border:1px solid var(--border-dim); margin-bottom:10px;">
+          <input type="checkbox" id="projPreviewShowAvg" checked onchange="renderProjectGraphPreview()" />
+          <span>折れ線グラフの平均値ラインを表示する</span>
+        </label>
+        <div id="projectGraphPreviewContainer"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">
+          <span>登録済み 鍛錬プロジェクト一覧</span>
+          <span class="code" id="projCountBadge">0件</span>
+        </div>
+        <div id="projectList"></div>
+      </div>
+    </section>
+
+    <!-- ==================== 3. 鍛錬記録 ==================== -->
+    <section id="page-record" class="page">
+      <div class="panel">
+        <div class="panel-title">
+          <span>鍛錬記録ページ</span>
+          <span class="code">DAILY LOG</span>
+        </div>
+        <div class="field">
+          <label>対象とする鍛錬（プロジェクト）を選択</label>
+          <select id="recProjectSelect" onchange="onRecProjectChange()"></select>
+        </div>
+
+        <div id="recProjectContext" style="margin-top:12px;"></div>
+
+        <form id="recordForm" onsubmit="saveRecord(event)" style="margin-top:12px;">
+          <input type="hidden" id="recEditId" />
+          <div class="form-grid two-col">
+            <div class="field">
+              <label>記録日時（端末日時自動取得・カレンダー選択可）</label>
+              <div class="date-row">
+                <input type="datetime-local" id="recDt" required onclick="tryOpenPicker(this)" onchange="refreshActiveMilestones()" />
+                <button type="button" class="btn btn-outline btn-sm" onclick="setNowDt('recDt'); refreshActiveMilestones();">現在</button>
+              </div>
+            </div>
+            <div class="field">
+              <label>該当マイルストーン（選択日時から自動抽出）</label>
+              <select id="recMilestoneSelect" onchange="renderRecKpiInputs()"></select>
+            </div>
+          </div>
+
+          <div class="field" style="margin-top:10px;">
+            <label>完了日（入力するとプロジェクトの完了日が自動更新されます・カレンダー選択）</label>
+            <div class="date-row">
+              <input type="date" id="recCompletedDate" onclick="tryOpenPicker(this)" />
+              <button type="button" class="btn btn-outline btn-sm" onclick="clearDateField('recCompletedDate')">クリア</button>
+            </div>
+          </div>
+
+          <div id="recActiveMsBanner" class="rule-note" style="margin-top:8px;"></div>
+
+          <div class="field" style="margin-top:10px;">
+            <label>鍛錬内容・観測メモ</label>
+            <textarea id="recContent" placeholder="実施した鍛錬、反応、気づきを記録..." required></textarea>
+          </div>
+
+          <div class="sub-box">
+            <div style="font-size:0.82rem; font-weight:700; color:var(--accent); margin-bottom:6px;">
+              KPI数値入力（ルール確認）
+            </div>
+            <div id="recKpiInputs"></div>
+          </div>
+
+          <div class="sub-box">
+            <div style="font-size:0.82rem; font-weight:700; color:var(--accent); margin-bottom:6px;">
+              次回予定（日時・内容）
+            </div>
+            <div class="form-grid two-col">
+              <div class="field">
+                <label>次回予定 日時（カレンダー選択）</label>
+                <input type="datetime-local" id="recNextDt" onclick="tryOpenPicker(this)" />
+              </div>
+              <div class="field">
+                <label>次回予定 内容</label>
+                <input type="text" id="recNextContent" placeholder="次にやる鍛錬アクション" />
+              </div>
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button type="submit" class="btn" id="recSubmitBtn">記録を登録</button>
+            <button type="button" class="btn btn-outline" onclick="resetRecordForm()">新規入力クリア</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">
+          <span>登録済み 記録一覧</span>
+          <span class="code" id="recCountBadge">0件</span>
+        </div>
+        <div id="recordList"></div>
+      </div>
+    </section>
+
+    <!-- ==================== 4. 分析ページ ==================== -->
+    <section id="page-analyze" class="page">
+      <div class="panel">
+        <div class="panel-title">
+          <span>実施中 鍛錬プロジェクト一覧（選択して分析）</span>
+          <span class="code">ANALYTICS</span>
+        </div>
+        <div id="activeProjectsForAnalyze"></div>
+      </div>
+
+      <div class="panel" id="analyzeWorkspace">
+        <div class="panel-title">
+          <span id="analyzeTargetTitle">分析ビュー</span>
+          <span class="code">VISUALIZER</span>
+        </div>
+        <div id="analyzeControls" style="margin-bottom:12px;"></div>
+        <div id="analyzeChartsContainer"></div>
+      </div>
+    </section>
+
+    <!-- ==================== 5. 鍛錬（プロジェクト）完了登録 ==================== -->
+    <section id="page-complete" class="page">
+      <div class="panel">
+        <div class="panel-title">
+          <span>完了日設定済み 鍛錬プロジェクト選択</span>
+          <span class="code">COMPLETION</span>
+        </div>
+        <div class="field">
+          <label>全体完了日が入力されているプロジェクトを選択（編集可）</label>
+          <select id="compProjectSelect" onchange="loadCompletionEditor()"></select>
+        </div>
+        <div id="compNoProjectHint" class="empty-msg" style="margin-top:10px; display:none;">
+          全体完了日が入力された鍛錬プロジェクトがありません。<br/>
+          「2. 鍛錬設計」または「3. 鍛錬記録」の完了日欄から日付を入力してください。
+        </div>
+      </div>
+
+      <div class="panel" id="compEditorPanel" style="display:none;">
+        <div class="panel-title">
+          <span id="compEditorTitle">完了登録・最終編集</span>
+          <span class="code">FINALIZE & UPLOAD</span>
+        </div>
+
+        <div id="compMetaOverview" class="card"></div>
+
+        <div class="field" style="margin-top:10px;">
+          <label>全体完了日（カレンダー選択・ここで編集も可）</label>
+          <div class="date-row">
+            <input type="date" id="compDateInput" onclick="tryOpenPicker(this)" onchange="updateCompletionDate()" />
+            <button type="button" class="btn btn-outline btn-sm" onclick="clearCompletionDate()">完了日解除</button>
+          </div>
+        </div>
+
+        <div class="field" style="margin-top:10px;">
+          <label>全体考察</label>
+          <textarea id="compReflectionInput" placeholder="プロジェクト全体を通じた脳のアップデート考察を記述..." oninput="autoSaveCompletionDraft()"></textarea>
+        </div>
+
+        <div style="margin-top:14px;">
+          <div style="font-size:0.9rem; font-weight:700; color:var(--accent); margin-bottom:8px;">
+            登録グラフ＆各グラフへのコメント
+          </div>
+          <div id="compGraphsArea"></div>
+        </div>
+
+        <div style="margin-top:14px;">
+          <div style="font-size:0.9rem; font-weight:700; color:var(--accent); margin-bottom:8px;">
+            マイルストーン毎の登録記録（表示・編集）
+          </div>
+          <div id="compMilestonesRecordsArea"></div>
+        </div>
+
+        <div class="btn-row" style="margin-top:16px;">
+          <button type="button" class="btn btn-outline" onclick="saveCompletionDraft(true)">下書き保存</button>
+          <button type="button" class="btn btn-success" onclick="uploadToRen()">アップロード（錬ページへ反映）</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 6. 錬（れん）ページ ==================== -->
+    <section id="page-ren" class="page">
+      <div class="panel">
+        <div class="panel-title">
+          <span>錬（れん）— 鍛錬アーカイブ・公開一覧</span>
+          <span class="code">ARCHIVE // REN</span>
+        </div>
+
+        <div class="form-grid two-col">
+          <div class="field">
+            <label>区分で絞り込み</label>
+            <select id="renFilterCategory" onchange="renderRenPage()">
+              <option value="__ALL__">すべての区分</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>並び替え</label>
+            <select id="renSortOrder" onchange="renderRenPage()">
+              <option value="updated_desc">更新日時（新しい順）</option>
+              <option value="updated_asc">更新日時（古い順）</option>
+              <option value="completed_desc">完了日（新しい順）</option>
+              <option value="completed_asc">完了日（古い順）</option>
+              <option value="name_asc">プロジェクト名（昇順）</option>
+              <option value="progress_desc">全体KPI進捗率（高い順）</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="check-item" style="margin-top:10px;">
+          <input type="checkbox" id="renShowHidden" onchange="renderRenPage()" />
+          <label for="renShowHidden" style="font-size:0.8rem; color:var(--text-sub); cursor:pointer;">
+            非表示にした鍛錬プロジェクトも表示する（解除可能）
+          </label>
+        </div>
+      </div>
+
+      <div id="renListContainer"></div>
+    </section>
+
+  </main>
+
+  <!-- 錬 1ページ閲覧モーダル（グラフ表示あり） -->
+  <div id="renDetailModal" class="modal-backdrop" onclick="closeRenModal(event)">
+    <div class="modal-content" onclick="event.stopPropagation()">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+        <span class="tag">鍛錬完了レポート（1ページ閲覧）</span>
+        <button class="btn btn-outline btn-sm" onclick="closeRenModal()">閉じる ✕</button>
+      </div>
+      <div id="renDetailBody"></div>
+    </div>
+  </div>
+
+  <!-- 下部固定ナビ -->
+  <nav class="bottom-nav">
+    <button class="b-nav-btn active" data-page="learn" onclick="switchPage('learn')">
+      <span class="ico">01</span><span>学習</span>
+    </button>
+    <button class="b-nav-btn" data-page="project" onclick="switchPage('project')">
+      <span class="ico">02</span><span>設計</span>
+    </button>
+    <button class="b-nav-btn" data-page="record" onclick="switchPage('record')">
+      <span class="ico">03</span><span>記録</span>
+    </button>
+    <button class="b-nav-btn" data-page="analyze" onclick="switchPage('analyze')">
+      <span class="ico">04</span><span>分析</span>
+    </button>
+    <button class="b-nav-btn" data-page="complete" onclick="switchPage('complete')">
+      <span class="ico">05</span><span>完了</span>
+    </button>
+    <button class="b-nav-btn" data-page="ren" onclick="switchPage('ren')">
+      <span class="ico">06</span><span>錬</span>
+    </button>
+  </nav>
+
+  <script>
+    const STORAGE_KEY = 'CORTEX_FORGE_V1_DATA';
+    const GRAPH_TYPES = [
+      '折れ線グラフ',
+      '相関図A',
+      '相関図B',
+      '円チャート1',
+      '円チャート2',
+      '円チャート3',
+      '円チャート4',
+      '円チャート5'
+    ];
+    const DEFAULT_CATEGORIES = ['思考法・認知', '商談・対人', '習慣・行動', '知識構造化'];
+
+    let state = loadState();
+    let draftMilestones = [];
+    let selectedAnalyzeProjectId = null;
+    let analyzeChartInstances = [];
+    let designPreviewChartInstances = [];
+    let renModalChartInstances = [];
+
+    function createDefaultState() {
+      return {
+        learnings: [],
+        categories: [...DEFAULT_CATEGORIES],
+        projects: [],
+        records: [],
+        completions: {},
+        renEntries: []
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return createDefaultState();
+        const parsed = JSON.parse(raw);
+        const def = createDefaultState();
+        return {
+          learnings: Array.isArray(parsed.learnings) ? parsed.learnings : def.learnings,
+          categories: Array.isArray(parsed.categories) && parsed.categories.length ? parsed.categories : def.categories,
+          projects: Array.isArray(parsed.projects) ? parsed.projects : def.projects,
+          records: Array.isArray(parsed.records) ? parsed.records : def.records,
+          completions: parsed.completions && typeof parsed.completions === 'object' ? parsed.completions : def.completions,
+          renEntries: Array.isArray(parsed.renEntries) ? parsed.renEntries : def.renEntries
+        };
+      } catch (e) {
+        console.error(e);
+        return createDefaultState();
+      }
+    }
+
+    function persistState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function uid(prefix = 'id') {
+      return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    function showToast(msg, isError = false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = 'toast show' + (isError ? ' error' : '');
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => {
+        el.className = 'toast';
+      }, 3000);
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function tryOpenPicker(inputEl) {
+      if (inputEl && typeof inputEl.showPicker === 'function') {
+        try {
+          inputEl.showPicker();
+        } catch (_) {}
+      }
+    }
+
+    function setNowDt(inputId) {
+      const el = document.getElementById(inputId);
+      if (el) el.value = getDeviceDateTimeLocal();
+    }
+
+    function clearDateField(inputId) {
+      const el = document.getElementById(inputId);
+      if (el) el.value = '';
+    }
+
+    function getDeviceDateTimeLocal() {
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    }
+
+    function getDeviceDateStr() {
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    }
+
+    function dateFromDtLocal(dtStr) {
+      if (!dtStr) return getDeviceDateStr();
+      return dtStr.slice(0, 10);
+    }
+
+    function switchPage(pageName) {
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      document.getElementById(`page-${pageName}`).classList.add('active');
+
+      document.querySelectorAll('.nav-pill').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.page === pageName);
+      });
+      document.querySelectorAll('.b-nav-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.page === pageName);
+      });
+
+      if (pageName === 'learn') renderLearnPage();
+      if (pageName === 'project') renderProjectPage();
+      if (pageName === 'record') renderRecordPage();
+      if (pageName === 'analyze') renderAnalyzePage();
+      if (pageName === 'complete') renderCompletePage();
+      if (pageName === 'ren') renderRenPage();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function destroyChartArray(arr) {
+      arr.forEach(c => c.destroy());
+      arr.length = 0;
+    }
+
+    // ==================== 共通グラフ描画エンジン ====================
+    function buildProjectChartSpecs(proj, projRecords, prefix) {
+      const kpiDefs = proj.kpiDefs || [];
+      const specs = [];
+
+      // 1) 折れ線グラフ（同日合算）
+      const lineKpis = kpiDefs.filter(k => k.graphType === '折れ線グラフ');
+      lineKpis.forEach((k, idx) => {
+        const daySums = {};
+        projRecords.forEach(r => {
+          const val = parseFloat(r.kpiValues?.[k.id]);
+          if (!isNaN(val)) {
+            const d = dateFromDtLocal(r.dt);
+            daySums[d] = (daySums[d] || 0) + val;
+          }
+        });
+        const dates = Object.keys(daySums).sort();
+        const values = dates.map(d => daySums[d]);
+        const avg = values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0;
+
+        specs.push({
+          kpiId: k.id,
+          canvasId: `${prefix}_line_${k.id}_${idx}`,
+          title: `折れ線グラフ：${k.name}`,
+          badgeText: `平均：${avg.toFixed(2)}`,
+          subText: `横軸：日付（同日データは合算）${k.rule ? ` ／ ルール：${k.rule}` : ''}`,
+          formulaText: null,
+          buildChart: (canvasEl, showAvg = true) => {
+            const datasets = [{
+              label: `${k.name}（日次合計）`,
+              data: values,
+              borderColor: '#38bdf8',
+              backgroundColor: 'rgba(56, 189, 248, 0.2)',
+              tension: 0.25,
+              fill: true
+            }];
+            if (showAvg && dates.length > 0) {
+              datasets.push({
+                label: `平均値 (${avg.toFixed(2)})`,
+                data: dates.map(() => avg),
+                borderColor: '#fbbf24',
+                borderDash: [6, 5],
+                pointRadius: 0,
+                fill: false
+              });
+            }
+            return new Chart(canvasEl, {
+              type: 'line',
+              data: { labels: dates, datasets },
+              options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { labels: { color: '#e6f1ff' } } },
+                scales: {
+                  x: { ticks: { color: '#8fb3db' }, grid: { color: 'rgba(56,189,248,0.1)' } },
+                  y: { ticks: { color: '#8fb3db' }, grid: { color: 'rgba(56,189,248,0.1)' } }
+                }
+              }
+            });
+          }
+        });
+      });
+
+      // 2) 相関図（Aを縦軸、Bを横軸。全体の近似直線と近似式）
+      const corrAKpis = kpiDefs.filter(k => k.graphType === '相関図A');
+      const corrBKpis = kpiDefs.filter(k => k.graphType === '相関図B');
+      const pairCount = Math.max(corrAKpis.length, corrBKpis.length);
+
+      for (let i = 0; i < pairCount; i++) {
+        const kA = corrAKpis[i] || corrAKpis[0];
+        const kB = corrBKpis[i] || corrBKpis[0];
+        if (!kA || !kB) break;
+
+        const points = [];
+        projRecords.forEach(r => {
+          const valA = parseFloat(r.kpiValues?.[kA.id]);
+          const valB = parseFloat(r.kpiValues?.[kB.id]);
+          if (!isNaN(valA) && !isNaN(valB)) {
+            points.push({ x: valB, y: valA });
+          }
+        });
+
+        let formulaText = 'データ不足（2点以上で算出）';
+        let regLine = [];
+        if (points.length >= 2) {
+          const n = points.length;
+          const sumX = points.reduce((s, p) => s + p.x, 0);
+          const sumY = points.reduce((s, p) => s + p.y, 0);
+          const sumXY = points.reduce((s, p) => s + p.x * p.y, 0);
+          const sumXX = points.reduce((s, p) => s + p.x * p.x, 0);
+          const denom = n * sumXX - sumX * sumX;
+          if (denom !== 0) {
+            const slope = (n * sumXY - sumX * sumY) / denom;
+            const intercept = (sumY - slope * sumX) / n;
+            const minX = Math.min(...points.map(p => p.x));
+            const maxX = Math.max(...points.map(p => p.x));
+            regLine = [
+              { x: minX, y: slope * minX + intercept },
+              { x: maxX, y: slope * maxX + intercept }
+            ];
+            const sign = intercept >= 0 ? '+' : '-';
+            formulaText = `全体近似式（A = 傾き×B + 切片）：y = ${slope.toFixed(3)}x ${sign} ${Math.abs(intercept).toFixed(3)}`;
+          } else {
+            formulaText = 'X軸（相関図B）の値が一定のため近似式を算出できません';
+          }
+        }
+
+        specs.push({
+          kpiId: kA.id,
+          canvasId: `${prefix}_corr_${i}`,
+          title: `相関図（縦軸：${kA.name} [A] ／ 横軸：${kB.name} [B]）`,
+          badgeText: `${points.length}点`,
+          subText: null,
+          formulaText,
+          buildChart: (canvasEl) => {
+            const datasets = [{
+              type: 'scatter',
+              label: '散布データ',
+              data: points,
+              backgroundColor: '#38bdf8',
+              pointRadius: 5
+            }];
+            if (regLine.length === 2) {
+              datasets.push({
+                type: 'line',
+                label: '全体近似値（近似直線）',
+                data: regLine,
+                borderColor: '#22d3ee',
+                borderWidth: 2,
+                pointRadius: 3,
+                fill: false
+              });
+            }
+            return new Chart(canvasEl, {
+              data: { datasets },
+              options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { labels: { color: '#e6f1ff' } } },
+                scales: {
+                  x: {
+                    type: 'linear',
+                    title: { display: true, text: `横軸：${kB.name} (相関図B)`, color: '#8fb3db' },
+                    ticks: { color: '#8fb3db' },
+                    grid: { color: 'rgba(56,189,248,0.1)' }
+                  },
+                  y: {
+                    title: { display: true, text: `縦軸：${kA.name} (相関図A)`, color: '#8fb3db' },
+                    ticks: { color: '#8fb3db' },
+                    grid: { color: 'rgba(56,189,248,0.1)' }
+                  }
+                }
+              }
+            });
+          }
+        });
+      }
+
+      // 3) 円チャート1〜5（各全体％を表示）
+      const pieTypes = ['円チャート1', '円チャート2', '円チャート3', '円チャート4', '円チャート5'];
+      const pieKpis = kpiDefs.filter(k => pieTypes.includes(k.graphType));
+      pieKpis.forEach((k, idx) => {
+        let sumVal = 0;
+        projRecords.forEach(r => {
+          const v = parseFloat(r.kpiValues?.[k.id]);
+          if (!isNaN(v) && v > 0) sumVal += v;
+        });
+        const totalAllKpi = (proj.milestones || []).reduce((s, m) => s + (Number(m.kpi) || 0), 0);
+        const pctOfTotal = totalAllKpi > 0 ? (sumVal / totalAllKpi) * 100 : 0;
+        const remainder = Math.max(0, totalAllKpi - sumVal);
+
+        specs.push({
+          kpiId: k.id,
+          canvasId: `${prefix}_pie_${k.id}_${idx}`,
+          title: `${k.graphType}：${k.name}`,
+          badgeText: `全体比：${pctOfTotal.toFixed(1)}%（${sumVal} / 全体${totalAllKpi}）`,
+          subText: k.rule ? `ルール：${k.rule}` : null,
+          formulaText: null,
+          buildChart: (canvasEl) => new Chart(canvasEl, {
+            type: 'doughnut',
+            data: {
+              labels: [`${k.name}（${pctOfTotal.toFixed(1)}%）`, `全体残り（${Math.max(0, 100 - pctOfTotal).toFixed(1)}%）`],
+              datasets: [{
+                data: [sumVal, remainder],
+                backgroundColor: ['#38bdf8', '#162c4d'],
+                borderColor: '#0c192e',
+                borderWidth: 2
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: { legend: { labels: { color: '#e6f1ff' } } }
+            }
+          })
+        });
+      });
+
+      return specs;
+    }
+
+    // ==================== 1. 脳学習・活用 ====================
+    function addAppInput(value = '') {
+      const wrap = document.getElementById('learnAppInputs');
+      const row = document.createElement('div');
+      row.style.display = 'flex';
+      row.style.gap = '6px';
+      row.innerHTML = `
+        <input type="text" class="learn-app-field" placeholder="活用できそうな行動・適用場面を入力" value="${escapeHtml(value)}" style="flex:1;" />
+        <button type="button" class="btn btn-danger btn-sm" onclick="this.parentElement.remove()">削除</button>
+      `;
+      wrap.appendChild(row);
+    }
+
+    function resetLearnForm() {
+      document.getElementById('learnEditId').value = '';
+      document.getElementById('learnDt').value = getDeviceDateTimeLocal();
+      document.getElementById('learnTitle').value = '';
+      document.getElementById('learnContent').value = '';
+      document.getElementById('learnAppInputs').innerHTML = '';
+      addAppInput('');
+      document.getElementById('learnSubmitBtn').textContent = '脳学習を登録';
+    }
+
+    function saveLearn(e) {
+      e.preventDefault();
+      const editId = document.getElementById('learnEditId').value;
+      const dt = document.getElementById('learnDt').value || getDeviceDateTimeLocal();
+      const title = document.getElementById('learnTitle').value.trim();
+      const content = document.getElementById('learnContent').value.trim();
+      const appTexts = [...document.querySelectorAll('.learn-app-field')]
+        .map(inp => inp.value.trim())
+        .filter(Boolean);
+
+      if (!title || !content) {
+        showToast('タイトルと脳学習内容を入力してください', true);
+        return;
+      }
+
+      if (editId) {
+        const idx = state.learnings.findIndex(x => x.id === editId);
+        if (idx !== -1) {
+          const existingApps = state.learnings[idx].applications || [];
+          const apps = appTexts.map((txt, i) => ({
+            id: existingApps[i] ? existingApps[i].id : uid('app'),
+            text: txt
+          }));
+          state.learnings[idx] = {
+            ...state.learnings[idx],
+            dt,
+            title,
+            content,
+            applications: apps,
+            updatedAt: new Date().toISOString()
+          };
+          showToast('脳学習を更新しました');
+        }
+      } else {
+        state.learnings.unshift({
+          id: uid('learn'),
+          dt,
+          title,
+          content,
+          applications: appTexts.map(txt => ({ id: uid('app'), text: txt })),
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        });
+        showToast('脳学習を登録しました');
+      }
+
+      persistState();
+      resetLearnForm();
+      renderLearnPage();
+    }
+
+    function editLearn(id) {
+      const item = state.learnings.find(x => x.id === id);
+      if (!item) return;
+      document.getElementById('learnEditId').value = item.id;
+      document.getElementById('learnDt').value = item.dt;
+      document.getElementById('learnTitle').value = item.title;
+      document.getElementById('learnContent').value = item.content;
+      const wrap = document.getElementById('learnAppInputs');
+      wrap.innerHTML = '';
+      if (item.applications && item.applications.length) {
+        item.applications.forEach(a => addAppInput(a.text));
+      } else {
+        addAppInput('');
+      }
+      document.getElementById('learnSubmitBtn').textContent = '脳学習を更新';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function deleteLearn(id) {
+      if (!confirm('この脳学習データを削除しますか？')) return;
+      state.learnings = state.learnings.filter(x => x.id !== id);
+      persistState();
+      renderLearnPage();
+      showToast('削除しました');
+    }
+
+    function renderLearnPage() {
+      if (!document.getElementById('learnEditId').value) {
+        document.getElementById('learnDt').value = getDeviceDateTimeLocal();
+        if (document.getElementById('learnAppInputs').children.length === 0) {
+          addAppInput('');
+        }
+      }
+      document.getElementById('learnCountBadge').textContent = `${state.learnings.length}件`;
+      const listEl = document.getElementById('learnList');
+      if (!state.learnings.length) {
+        listEl.innerHTML = `<div class="empty-msg">まだ脳学習が登録されていません。上のフォームから登録しましょう。</div>`;
+        return;
+      }
+
+      listEl.innerHTML = state.learnings.map(item => `
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">${escapeHtml(item.title)}</div>
+              <div class="sub-text mono">${escapeHtml(item.dt.replace('T', ' '))}</div>
+            </div>
+            <div style="display:flex; gap:6px;">
+              <button class="btn btn-outline btn-sm" onclick="editLearn('${item.id}')">編集</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteLearn('${item.id}')">削除</button>
+            </div>
+          </div>
+          <p style="margin:6px 0 8px; font-size:0.86rem; white-space:pre-wrap;">${escapeHtml(item.content)}</p>
+          <div style="font-size:0.78rem; color:var(--accent); font-weight:700; margin-bottom:4px;">活用できそうなもの：</div>
+          ${item.applications && item.applications.length
+            ? `<div style="display:flex; flex-wrap:wrap; gap:6px;">${item.applications.map(a => `<span class="tag">⚡ ${escapeHtml(a.text)}</span>`).join('')}</div>`
+            : `<span class="sub-text">未登録</span>`
+          }
+        </div>
+      `).join('');
+    }
+
+    // ==================== 2. 鍛錬（プロジェクト）設計 ====================
+    function populateCategorySelect(selectedVal = '') {
+      const sel = document.getElementById('projCategorySelect');
+      sel.innerHTML = state.categories.map(c =>
+        `<option value="${escapeHtml(c)}" ${c === selectedVal ? 'selected' : ''}>${escapeHtml(c)}</option>`
+      ).join('');
+    }
+
+    function populateAppSelector(selectedAppIds = []) {
+      const wrap = document.getElementById('projAppSelector');
+      const allApps = [];
+      state.learnings.forEach(l => {
+        (l.applications || []).forEach(a => {
+          allApps.push({ appId: a.id, text: a.text, learnTitle: l.title });
+        });
+      });
+
+      if (!allApps.length) {
+        wrap.innerHTML = `<div class="sub-text">脳学習で「活用できそうなもの」を登録すると、ここから複数選択できます。</div>`;
+        return;
+      }
+
+      wrap.innerHTML = allApps.map(item => {
+        const checked = selectedAppIds.includes(item.appId) ? 'checked' : '';
+        return `
+          <label class="check-item">
+            <input type="checkbox" class="proj-app-chk" value="${escapeHtml(item.appId)}" ${checked} />
+            <span><strong>${escapeHtml(item.text)}</strong> <span class="sub-text">（${escapeHtml(item.learnTitle)}）</span></span>
+          </label>
+        `;
+      }).join('');
+    }
+
+    function addKpiDefRow(def = {}) {
+      const wrap = document.getElementById('kpiDefList');
+      const id = def.id || uid('kpi');
+      const name = def.name || '';
+      const unit = def.unit || '';
+      const rule = def.rule || '';
+      const graphType = def.graphType || '折れ線グラフ';
+
+      const div = document.createElement('div');
+      div.className = 'card kpi-def-item';
+      div.dataset.kpiId = id;
+      div.style.marginBottom = '0';
+      div.style.padding = '10px';
+      div.innerHTML = `
+        <div class="form-grid two-col">
+          <div class="field">
+            <label>KPI数値名</label>
+            <input type="text" class="kpi-name" placeholder="例：仮説検証回数 / 集中スコア" value="${escapeHtml(name)}" oninput="renderProjectGraphPreview()" />
+          </div>
+          <div class="field">
+            <label>登録するグラフ種別</label>
+            <select class="kpi-graph" onchange="renderProjectGraphPreview()">
+              ${GRAPH_TYPES.map(g => `<option value="${g}" ${g === graphType ? 'selected' : ''}>${g}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div class="form-grid two-col" style="margin-top:8px;">
+          <div class="field">
+            <label>単位（任意）</label>
+            <input type="text" class="kpi-unit" placeholder="例：回、点、分" value="${escapeHtml(unit)}" />
+          </div>
+          <div class="field">
+            <label>KPI数値ルール</label>
+            <input type="text" class="kpi-rule" placeholder="例：1日最大3回までカウント、5段階評価" value="${escapeHtml(rule)}" oninput="renderProjectGraphPreview()" />
+          </div>
+        </div>
+        <div style="text-align:right; margin-top:6px;">
+          <button type="button" class="btn btn-danger btn-sm" onclick="this.closest('.kpi-def-item').remove(); renderProjectGraphPreview();">このKPIを削除</button>
+        </div>
+      `;
+      wrap.appendChild(div);
+      renderProjectGraphPreview();
+    }
+
+    function collectKpiDefs() {
+      return [...document.querySelectorAll('.kpi-def-item')].map(el => ({
+        id: el.dataset.kpiId,
+        name: el.querySelector('.kpi-name').value.trim(),
+        graphType: el.querySelector('.kpi-graph').value,
+        unit: el.querySelector('.kpi-unit').value.trim(),
+        rule: el.querySelector('.kpi-rule').value.trim()
+      })).filter(k => k.name);
+    }
+
+    function renderProjectGraphPreview() {
+      destroyChartArray(designPreviewChartInstances);
+      const container = document.getElementById('projectGraphPreviewContainer');
+      if (!container) return;
+
+      const editId = document.getElementById('projEditId').value;
+      const kpiDefs = collectKpiDefs();
+      const showAvg = document.getElementById('projPreviewShowAvg')?.checked ?? true;
+
+      if (!kpiDefs.length) {
+        container.innerHTML = `<div class="empty-msg">KPI項目を登録すると、ここにグラフが表示されます。</div>`;
+        return;
+      }
+
+      const tempProj = {
+        id: editId || '__DRAFT__',
+        kpiDefs,
+        milestones: draftMilestones
+      };
+      const projRecords = editId
+        ? state.records.filter(r => r.projectId === editId).sort((a, b) => a.dt.localeCompare(b.dt))
+        : [];
+
+      const specs = buildProjectChartSpecs(tempProj, projRecords, `design_${tempProj.id}`);
+      container.innerHTML = specs.map(sp => `
+        <div class="chart-box">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:4px;">
+            <strong>${escapeHtml(sp.title)}</strong>
+            <span class="tag mono">${escapeHtml(sp.badgeText)}</span>
+          </div>
+          ${sp.subText ? `<div class="sub-text">${escapeHtml(sp.subText)}</div>` : ''}
+          ${sp.formulaText ? `<div class="formula-box">${escapeHtml(sp.formulaText)}</div>` : ''}
+          <div class="chart-canvas-wrap" style="margin-top:8px;"><canvas id="${sp.canvasId}"></canvas></div>
+        </div>
+      `).join('');
+
+      specs.forEach(sp => {
+        const canvasEl = document.getElementById(sp.canvasId);
+        if (canvasEl) {
+          designPreviewChartInstances.push(sp.buildChart(canvasEl, showAvg));
+        }
+      });
+    }
+
+    function clearMilestoneInputs() {
+      document.getElementById('msName').value = '';
+      document.getElementById('msKpi').value = '';
+      document.getElementById('msStart').value = document.getElementById('projStartDate').value || '';
+      document.getElementById('msEnd').value = document.getElementById('projEndDate').value || '';
+      document.getElementById('msCompleted').value = '';
+      document.getElementById('msKpiRule').value = '';
+      delete document.getElementById('msAddBtn').dataset.editMsId;
+      document.getElementById('msAddBtn').textContent = 'マイルストーンを追加';
+    }
+
+    function addOrUpdateMilestone() {
+      const pStart = document.getElementById('projStartDate').value;
+      const pEnd = document.getElementById('projEndDate').value;
+      if (!pStart || !pEnd) {
+        showToast('先に鍛錬全体の「開始日」と「終了予定日」を入力してください', true);
+        return;
+      }
+      if (pStart > pEnd) {
+        showToast('全体の開始日は終了予定日以前を指定してください', true);
+        return;
+      }
+
+      const name = document.getElementById('msName').value.trim();
+      const kpiVal = parseFloat(document.getElementById('msKpi').value);
+      const start = document.getElementById('msStart').value;
+      const end = document.getElementById('msEnd').value;
+      const completed = document.getElementById('msCompleted').value;
+      const kpiRule = document.getElementById('msKpiRule').value.trim();
+
+      if (!name || isNaN(kpiVal) || !start || !end) {
+        showToast('マイルストーン名、KPI数値、開始日、終了予定日を入力してください', true);
+        return;
+      }
+      if (start > end) {
+        showToast('マイルストーンの開始日は終了予定日以前にしてください', true);
+        return;
+      }
+      if (start < pStart || end > pEnd) {
+        showToast(`マイルストーンは全体期間（${pStart} 〜 ${pEnd}）内のみ登録可能です`, true);
+        return;
+      }
+
+      const editId = document.getElementById('msAddBtn').dataset.editMsId;
+      if (editId) {
+        const idx = draftMilestones.findIndex(m => m.id === editId);
+        if (idx !== -1) {
+          draftMilestones[idx] = { id: editId, name, kpi: kpiVal, start, end, completed, kpiRule };
+        }
+        showToast('マイルストーンを更新しました');
+      } else {
+        draftMilestones.push({
+          id: uid('ms'),
+          name,
+          kpi: kpiVal,
+          start,
+          end,
+          completed,
+          kpiRule
+        });
+        showToast('マイルストーンを追加しました');
+      }
+
+      clearMilestoneInputs();
+      renderMilestoneDraftList();
+      updateProjectKpiPreview();
+      renderProjectGraphPreview();
+    }
+
+    function editDraftMilestone(msId) {
+      const m = draftMilestones.find(x => x.id === msId);
+      if (!m) return;
+      document.getElementById('msName').value = m.name;
+      document.getElementById('msKpi').value = m.kpi;
+      document.getElementById('msStart').value = m.start;
+      document.getElementById('msEnd').value = m.end;
+      document.getElementById('msCompleted').value = m.completed || '';
+      document.getElementById('msKpiRule').value = m.kpiRule || '';
+      document.getElementById('msAddBtn').dataset.editMsId = m.id;
+      document.getElementById('msAddBtn').textContent = 'マイルストーンを更新';
+    }
+
+    function removeDraftMilestone(msId) {
+      draftMilestones = draftMilestones.filter(x => x.id !== msId);
+      renderMilestoneDraftList();
+      updateProjectKpiPreview();
+      renderProjectGraphPreview();
+    }
+
+    function isOverdue(endDate, completedDate) {
+      if (!endDate || completedDate) return false;
+      return getDeviceDateStr() > endDate;
+    }
+
+    function renderMilestoneDraftList() {
+      const wrap = document.getElementById('milestoneDraftList');
+      if (!draftMilestones.length) {
+        wrap.innerHTML = `<div class="sub-text">マイルストーンはまだ追加されていません。</div>`;
+        return;
+      }
+      wrap.innerHTML = draftMilestones.map(m => {
+        const over = isOverdue(m.end, m.completed);
+        return `
+          <div class="card" style="margin-bottom:8px; padding:10px;">
+            <div class="card-header">
+              <div>
+                <strong>${escapeHtml(m.name)}</strong>
+                ${over ? `<span class="overdue-badge">超過</span>` : ''}
+                ${m.completed ? `<span class="tag">完了:${escapeHtml(m.completed)}</span>` : ''}
+              </div>
+              <div style="display:flex; gap:5px;">
+                <button type="button" class="btn btn-outline btn-sm" onclick="editDraftMilestone('${m.id}')">編集</button>
+                <button type="button" class="btn btn-danger btn-sm" onclick="removeDraftMilestone('${m.id}')">削除</button>
+              </div>
+            </div>
+            <div class="sub-text mono">期間：${escapeHtml(m.start)} 〜 ${escapeHtml(m.end)} / KPI：<strong>${m.kpi}</strong></div>
+            ${m.kpiRule ? `<div class="sub-text" style="color:var(--success);">KPIルール：${escapeHtml(m.kpiRule)}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function calcProjectMetrics(proj) {
+      const totalKpi = (proj.milestones || []).reduce((sum, m) => sum + (Number(m.kpi) || 0), 0);
+      const projRecords = state.records.filter(r => r.projectId === proj.id);
+      let actualSum = 0;
+      projRecords.forEach(r => {
+        if (r.kpiValues && typeof r.kpiValues === 'object') {
+          Object.values(r.kpiValues).forEach(v => {
+            const num = parseFloat(v);
+            if (!isNaN(num)) actualSum += num;
+          });
+        }
+      });
+      const rate = totalKpi > 0 ? Math.min(999.9, (actualSum / totalKpi) * 100) : 0;
+      return { totalKpi, actualSum, rate };
+    }
+
+    function updateProjectKpiPreview() {
+      const editId = document.getElementById('projEditId').value;
+      const totalKpi = draftMilestones.reduce((sum, m) => sum + (Number(m.kpi) || 0), 0);
+      let actualSum = 0;
+      if (editId) {
+        state.records.filter(r => r.projectId === editId).forEach(r => {
+          Object.values(r.kpiValues || {}).forEach(v => {
+            const num = parseFloat(v);
+            if (!isNaN(num)) actualSum += num;
+          });
+        });
+      }
+      const rate = totalKpi > 0 ? (actualSum / totalKpi) * 100 : 0;
+      document.getElementById('projTotalKpiPreview').textContent = totalKpi;
+      document.getElementById('projActualKpiPreview').textContent = actualSum;
+      document.getElementById('projProgressPreview').textContent = `${rate.toFixed(1)}%`;
+    }
+
+    function resetProjectForm() {
+      document.getElementById('projEditId').value = '';
+      document.getElementById('projFormTitle').textContent = '鍛錬（プロジェクト）新規作成';
+      document.getElementById('projName').value = '';
+      document.getElementById('projCategoryNew').value = '';
+      document.getElementById('projPurpose').value = '';
+      document.getElementById('projCompletedDate').value = '';
+      document.getElementById('projSummary').value = '';
+      const today = getDeviceDateStr();
+      document.getElementById('projStartDate').value = today;
+      document.getElementById('projEndDate').value = '';
+      populateCategorySelect(state.categories[0] || '');
+      populateAppSelector([]);
+      document.getElementById('kpiDefList').innerHTML = '';
+      addKpiDefRow({ name: '実践スコア', graphType: '折れ線グラフ', unit: 'pt', rule: '1回の実践ごとに1〜10点で評価' });
+      draftMilestones = [];
+      clearMilestoneInputs();
+      renderMilestoneDraftList();
+      updateProjectKpiPreview();
+      renderProjectGraphPreview();
+      document.getElementById('projSubmitBtn').textContent = '鍛錬プロジェクトを保存';
+    }
+
+    function saveProject(e) {
+      e.preventDefault();
+      const editId = document.getElementById('projEditId').value;
+      const name = document.getElementById('projName').value.trim();
+      const newCat = document.getElementById('projCategoryNew').value.trim();
+      const selCat = document.getElementById('projCategorySelect').value;
+      let category = selCat;
+      if (newCat) {
+        category = newCat;
+        if (!state.categories.includes(newCat)) {
+          state.categories.push(newCat);
+        }
+      }
+
+      const purpose = document.getElementById('projPurpose').value.trim();
+      const completedDate = document.getElementById('projCompletedDate').value || '';
+      const summary = document.getElementById('projSummary').value.trim();
+      const startDate = document.getElementById('projStartDate').value;
+      const endDate = document.getElementById('projEndDate').value;
+
+      if (startDate > endDate) {
+        showToast('全体の開始日は終了予定日以前にしてください', true);
+        return;
+      }
+
+      const outOfRange = draftMilestones.find(m => m.start < startDate || m.end > endDate);
+      if (outOfRange) {
+        showToast(`マイルストーン「${outOfRange.name}」が全体期間（${startDate}〜${endDate}）外です。調整してください`, true);
+        return;
+      }
+
+      const selectedAppIds = [...document.querySelectorAll('.proj-app-chk:checked')].map(c => c.value);
+      const kpiDefs = collectKpiDefs();
+
+      if (editId) {
+        const idx = state.projects.findIndex(p => p.id === editId);
+        if (idx !== -1) {
+          state.projects[idx] = {
+            ...state.projects[idx],
+            name,
+            category,
+            purpose,
+            completedDate,
+            summary,
+            startDate,
+            endDate,
+            selectedAppIds,
+            kpiDefs,
+            milestones: [...draftMilestones],
+            updatedAt: new Date().toISOString()
+          };
+          showToast('鍛錬プロジェクトを更新しました');
+        }
+      } else {
+        const newId = uid('proj');
+        state.projects.unshift({
+          id: newId,
+          name,
+          category,
+          purpose,
+          completedDate,
+          summary,
+          startDate,
+          endDate,
+          selectedAppIds,
+          kpiDefs,
+          milestones: [...draftMilestones],
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        });
+        state.renEntries.unshift({
+          projectId: newId,
+          visible: true,
+          updatedAt: new Date().toISOString()
+        });
+        showToast('鍛錬プロジェクトを作成しました');
+      }
+
+      persistState();
+      resetProjectForm();
+      renderProjectPage();
+    }
+
+    function editProject(id) {
+      const p = state.projects.find(x => x.id === id);
+      if (!p) return;
+      document.getElementById('projEditId').value = p.id;
+      document.getElementById('projFormTitle').textContent = '鍛錬（プロジェクト）編集';
+      document.getElementById('projName').value = p.name;
+      populateCategorySelect(p.category);
+      document.getElementById('projCategoryNew').value = '';
+      document.getElementById('projPurpose').value = p.purpose;
+      document.getElementById('projCompletedDate').value = p.completedDate || '';
+      document.getElementById('projSummary').value = p.summary;
+      document.getElementById('projStartDate').value = p.startDate;
+      document.getElementById('projEndDate').value = p.endDate;
+      populateAppSelector(p.selectedAppIds || []);
+
+      const kpiWrap = document.getElementById('kpiDefList');
+      kpiWrap.innerHTML = '';
+      (p.kpiDefs || []).forEach(k => addKpiDefRow(k));
+
+      draftMilestones = (p.milestones || []).map(m => ({ ...m }));
+      clearMilestoneInputs();
+      renderMilestoneDraftList();
+      updateProjectKpiPreview();
+      renderProjectGraphPreview();
+      document.getElementById('projSubmitBtn').textContent = '鍛錬プロジェクトを更新';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function deleteProject(id) {
+      if (!confirm('この鍛錬プロジェクトと関連記録・完了データを削除しますか？')) return;
+      state.projects = state.projects.filter(p => p.id !== id);
+      state.records = state.records.filter(r => r.projectId !== id);
+      state.renEntries = state.renEntries.filter(r => r.projectId !== id);
+      delete state.completions[id];
+      persistState();
+      renderProjectPage();
+      renderRenPage();
+      showToast('プロジェクトを削除しました');
+    }
+
+    function renderProjectPage() {
+      if (!document.getElementById('projStartDate').value) {
+        resetProjectForm();
+      } else {
+        populateCategorySelect(document.getElementById('projCategorySelect').value);
+        const checked = [...document.querySelectorAll('.proj-app-chk:checked')].map(c => c.value);
+        populateAppSelector(checked);
+        renderMilestoneDraftList();
+        updateProjectKpiPreview();
+        renderProjectGraphPreview();
+      }
+
+      document.getElementById('projCountBadge').textContent = `${state.projects.length}件`;
+      const listEl = document.getElementById('projectList');
+      if (!state.projects.length) {
+        listEl.innerHTML = `<div class="empty-msg">まだ鍛錬プロジェクトが登録されていません。</div>`;
+        return;
+      }
+
+      listEl.innerHTML = state.projects.map(p => {
+        const metrics = calcProjectMetrics(p);
+        const projOver = isOverdue(p.endDate, p.completedDate);
+        return `
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <span class="tag">${escapeHtml(p.category)}</span>
+                ${p.completedDate ? `<span class="tag">完了日:${escapeHtml(p.completedDate)}</span>` : `<span class="tag tag-warn">実施中</span>`}
+                ${projOver ? `<span class="overdue-badge">超過</span>` : ''}
+                <div class="card-title" style="margin-top:4px;">${escapeHtml(p.name)}</div>
+              </div>
+              <div style="display:flex; gap:5px;">
+                <button class="btn btn-outline btn-sm" onclick="editProject('${p.id}')">編集</button>
+                <button class="btn btn-danger btn-sm" onclick="deleteProject('${p.id}')">削除</button>
+              </div>
+            </div>
+            <div class="sub-text">目的：${escapeHtml(p.purpose)}</div>
+            <div class="sub-text mono">期間：${escapeHtml(p.startDate)} 〜 ${escapeHtml(p.endDate)}</div>
+
+            <div class="progress-wrap">
+              <div class="progress-bar" style="width:${Math.min(100, metrics.rate)}%"></div>
+            </div>
+            <div class="sub-text mono">
+              全体KPI（積算）：<strong>${metrics.totalKpi}</strong> ／ 実績合計：<strong>${metrics.actualSum}</strong> ／ 進捗率：<strong>${metrics.rate.toFixed(1)}%</strong>
+            </div>
+
+            <div style="margin-top:8px;">
+              <div style="font-size:0.76rem; font-weight:700; color:var(--accent);">マイルストーン（${(p.milestones || []).length}件）</div>
+              ${(p.milestones || []).map(m => {
+                const mOver = isOverdue(m.end, m.completed);
+                return `
+                  <div class="sub-text" style="padding-left:8px; border-left:2px solid var(--border-bright); margin-top:4px;">
+                    <strong>${escapeHtml(m.name)}</strong>（${escapeHtml(m.start)}〜${escapeHtml(m.end)} / KPI:${m.kpi}）
+                    ${mOver ? `<span class="overdue-text">【超過】</span>` : ''}
+                    ${m.kpiRule ? `<div>ルール：${escapeHtml(m.kpiRule)}</div>` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <div style="margin-top:8px;">
+              <div style="font-size:0.76rem; font-weight:700; color:var(--accent);">KPI＆グラフ設定</div>
+              <div style="display:flex; flex-wrap:wrap; gap:5px; margin-top:3px;">
+                ${(p.kpiDefs || []).map(k => `<span class="tag">${escapeHtml(k.name)} [${escapeHtml(k.graphType)}]</span>`).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ==================== 3. 鍛錬記録 ====================
+    function renderRecordPage() {
+      const sel = document.getElementById('recProjectSelect');
+      const prevVal = sel.value;
+      if (!state.projects.length) {
+        sel.innerHTML = `<option value="">鍛錬プロジェクトがありません</option>`;
+        document.getElementById('recProjectContext').innerHTML = `<div class="empty-msg">先に「2. 鍛錬設計」でプロジェクトを作成してください。</div>`;
+        document.getElementById('recordList').innerHTML = '';
+        return;
+      }
+
+      sel.innerHTML = state.projects.map(p =>
+        `<option value="${p.id}">${escapeHtml(p.name)}（${escapeHtml(p.category)}）</option>`
+      ).join('');
+      if (prevVal && state.projects.some(p => p.id === prevVal)) {
+        sel.value = prevVal;
+      }
+
+      if (!document.getElementById('recEditId').value) {
+        document.getElementById('recDt').value = getDeviceDateTimeLocal();
+      }
+      onRecProjectChange();
+    }
+
+    function onRecProjectChange() {
+      const projId = document.getElementById('recProjectSelect').value;
+      const proj = state.projects.find(p => p.id === projId);
+      const ctxEl = document.getElementById('recProjectContext');
+      if (!proj) return;
+
+      const metrics = calcProjectMetrics(proj);
+      ctxEl.innerHTML = `
+        <div class="card" style="margin-bottom:0;">
+          <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+            <strong>${escapeHtml(proj.name)}</strong>
+            <span class="tag mono">全体KPI進捗：${metrics.rate.toFixed(1)}%（${metrics.actualSum}/${metrics.totalKpi}）</span>
+          </div>
+          <div class="sub-text" style="margin-top:4px;">目的：${escapeHtml(proj.purpose)}</div>
+          <div class="sub-text mono" style="margin-top:4px;">
+            現在の全体完了日：<strong>${proj.completedDate ? escapeHtml(proj.completedDate) : '未設定'}</strong>
+          </div>
+        </div>
+      `;
+      refreshActiveMilestones();
+      renderRecKpiInputs();
+      renderRecordList();
+    }
+
+    function refreshActiveMilestones() {
+      const projId = document.getElementById('recProjectSelect').value;
+      const proj = state.projects.find(p => p.id === projId);
+      const dtVal = document.getElementById('recDt').value || getDeviceDateTimeLocal();
+      const targetDate = dateFromDtLocal(dtVal);
+      const msSel = document.getElementById('recMilestoneSelect');
+      const banner = document.getElementById('recActiveMsBanner');
+
+      if (!proj) return;
+      const milestones = proj.milestones || [];
+      const matched = milestones.filter(m => targetDate >= m.start && targetDate <= m.end);
+
+      if (matched.length) {
+        msSel.innerHTML = matched.map(m =>
+          `<option value="${m.id}">【該当中】${escapeHtml(m.name)}（${m.start}〜${m.end} / KPI:${m.kpi}）</option>`
+        ).join('');
+        banner.innerHTML = `選択日（<strong class="mono">${targetDate}</strong>）に該当するマイルストーン：<strong>${matched.map(m => escapeHtml(m.name)).join('、 ')}</strong>`;
+      } else {
+        msSel.innerHTML =
+          `<option value="">-- 該当期間外（全体記録として登録） --</option>` +
+          milestones.map(m => `<option value="${m.id}">${escapeHtml(m.name)}（${m.start}〜${m.end}）</option>`).join('');
+        banner.innerHTML = `選択日（<strong class="mono">${targetDate}</strong>）に該当するマイルストーンはありません。全体記録または任意のマイルストーンを選択できます。`;
+      }
+      renderRecKpiInputs();
+    }
+
+    function renderRecKpiInputs(existingValues = {}) {
+      const projId = document.getElementById('recProjectSelect').value;
+      const proj = state.projects.find(p => p.id === projId);
+      const msId = document.getElementById('recMilestoneSelect').value;
+      const ms = proj && proj.milestones ? proj.milestones.find(m => m.id === msId) : null;
+      const wrap = document.getElementById('recKpiInputs');
+
+      if (!proj) return;
+      let html = '';
+      if (ms && ms.kpiRule) {
+        html += `<div class="rule-note">マイルストーン「${escapeHtml(ms.name)}」KPIルール：${escapeHtml(ms.kpiRule)}</div>`;
+      }
+
+      if (!proj.kpiDefs || !proj.kpiDefs.length) {
+        html += `<div class="sub-text">このプロジェクトにはKPI項目が設定されていません。</div>`;
+        wrap.innerHTML = html;
+        return;
+      }
+
+      html += proj.kpiDefs.map(k => {
+        const val = existingValues[k.id] !== undefined ? existingValues[k.id] : '';
+        return `
+          <div class="card" style="padding:9px; margin-bottom:8px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+              <label style="font-weight:700; font-size:0.84rem; color:var(--text-main);">
+                ${escapeHtml(k.name)} ${k.unit ? `<span class="sub-text">(${escapeHtml(k.unit)})</span>` : ''}
+              </label>
+              <span class="tag">${escapeHtml(k.graphType)}</span>
+            </div>
+            ${k.rule ? `<div class="sub-text" style="color:var(--success); margin:3px 0 5px;">ルール：${escapeHtml(k.rule)}</div>` : ''}
+            <input type="number" step="any" class="rec-kpi-val" data-kpi-id="${k.id}" value="${escapeHtml(val)}" placeholder="数値を入力" />
+          </div>
+        `;
+      }).join('');
+
+      wrap.innerHTML = html;
+    }
+
+    function resetRecordForm() {
+      document.getElementById('recEditId').value = '';
+      document.getElementById('recDt').value = getDeviceDateTimeLocal();
+      document.getElementById('recCompletedDate').value = '';
+      document.getElementById('recContent').value = '';
+      document.getElementById('recNextDt').value = '';
+      document.getElementById('recNextContent').value = '';
+      document.getElementById('recSubmitBtn').textContent = '記録を登録';
+      refreshActiveMilestones();
+    }
+
+    function saveRecord(e) {
+      e.preventDefault();
+      const projId = document.getElementById('recProjectSelect').value;
+      const proj = state.projects.find(p => p.id === projId);
+      if (!projId || !proj) return;
+
+      const editId = document.getElementById('recEditId').value;
+      const dt = document.getElementById('recDt').value || getDeviceDateTimeLocal();
+      const milestoneId = document.getElementById('recMilestoneSelect').value || '';
+      const completedDate = document.getElementById('recCompletedDate').value || '';
+      const content = document.getElementById('recContent').value.trim();
+      const nextDt = document.getElementById('recNextDt').value || '';
+      const nextContent = document.getElementById('recNextContent').value.trim();
+
+      const kpiValues = {};
+      document.querySelectorAll('.rec-kpi-val').forEach(inp => {
+        if (inp.value !== '') {
+          kpiValues[inp.dataset.kpiId] = parseFloat(inp.value);
+        }
+      });
+
+      if (editId) {
+        const idx = state.records.findIndex(r => r.id === editId);
+        if (idx !== -1) {
+          state.records[idx] = {
+            ...state.records[idx],
+            projectId: projId,
+            dt,
+            milestoneId,
+            completedDate,
+            content,
+            kpiValues,
+            nextDt,
+            nextContent,
+            updatedAt: new Date().toISOString()
+          };
+        }
+      } else {
+        state.records.unshift({
+          id: uid('rec'),
+          projectId: projId,
+          dt,
+          milestoneId,
+          completedDate,
+          content,
+          kpiValues,
+          nextDt,
+          nextContent,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        });
+      }
+
+      let updatedProjCompleted = false;
+      if (completedDate) {
+        proj.completedDate = completedDate;
+        proj.updatedAt = new Date().toISOString();
+        updatedProjCompleted = true;
+
+        if (milestoneId && Array.isArray(proj.milestones)) {
+          const ms = proj.milestones.find(m => m.id === milestoneId);
+          if (ms) {
+            ms.completed = completedDate;
+          }
+        }
+      }
+
+      persistState();
+      resetRecordForm();
+      onRecProjectChange();
+      if (updatedProjCompleted) {
+        showToast(`記録を保存し、プロジェクト完了日を ${completedDate} に更新しました`);
+      } else {
+        showToast(editId ? '記録を更新しました' : '記録を登録しました');
+      }
+    }
+
+    function editRecord(recId) {
+      const r = state.records.find(x => x.id === recId);
+      if (!r) return;
+      document.getElementById('recProjectSelect').value = r.projectId;
+      onRecProjectChange();
+      document.getElementById('recEditId').value = r.id;
+      document.getElementById('recDt').value = r.dt;
+      refreshActiveMilestones();
+      document.getElementById('recMilestoneSelect').value = r.milestoneId || '';
+      document.getElementById('recCompletedDate').value = r.completedDate || '';
+      document.getElementById('recContent').value = r.content;
+      document.getElementById('recNextDt').value = r.nextDt || '';
+      document.getElementById('recNextContent').value = r.nextContent || '';
+      renderRecKpiInputs(r.kpiValues || {});
+      document.getElementById('recSubmitBtn').textContent = '記録を更新';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function deleteRecord(recId) {
+      if (!confirm('この記録を削除しますか？')) return;
+      state.records = state.records.filter(x => x.id !== recId);
+      persistState();
+      onRecProjectChange();
+      showToast('記録を削除しました');
+    }
+
+    function renderRecordList() {
+      const projId = document.getElementById('recProjectSelect').value;
+      const proj = state.projects.find(p => p.id === projId);
+      const list = state.records
+        .filter(r => r.projectId === projId)
+        .sort((a, b) => b.dt.localeCompare(a.dt));
+
+      document.getElementById('recCountBadge').textContent = `${list.length}件`;
+      const el = document.getElementById('recordList');
+      if (!list.length) {
+        el.innerHTML = `<div class="empty-msg">この鍛錬プロジェクトの記録はまだありません。</div>`;
+        return;
+      }
+
+      el.innerHTML = list.map(r => {
+        const ms = proj && proj.milestones ? proj.milestones.find(m => m.id === r.milestoneId) : null;
+        const kpiBadges = Object.entries(r.kpiValues || {}).map(([kId, val]) => {
+          const def = (proj?.kpiDefs || []).find(k => k.id === kId);
+          return `<span class="tag">${escapeHtml(def ? def.name : kId)}：${val}${def?.unit ? escapeHtml(def.unit) : ''}</span>`;
+        }).join(' ');
+
+        return `
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <span class="mono sub-text">${escapeHtml(r.dt.replace('T', ' '))}</span>
+                ${ms ? `<span class="tag">${escapeHtml(ms.name)}</span>` : ''}
+                ${r.completedDate ? `<span class="tag">完了日:${escapeHtml(r.completedDate)}</span>` : ''}
+              </div>
+              <div style="display:flex; gap:5px;">
+                <button class="btn btn-outline btn-sm" onclick="editRecord('${r.id}')">編集</button>
+                <button class="btn btn-danger btn-sm" onclick="deleteRecord('${r.id}')">削除</button>
+              </div>
+            </div>
+            <p style="margin:6px 0; font-size:0.86rem; white-space:pre-wrap;">${escapeHtml(r.content)}</p>
+            ${kpiBadges ? `<div style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:6px;">${kpiBadges}</div>` : ''}
+            ${(r.nextDt || r.nextContent) ? `
+              <div class="sub-text" style="border-top:1px solid var(--border-dim); padding-top:6px;">
+                次回予定：<strong class="mono">${escapeHtml(r.nextDt ? r.nextDt.replace('T', ' ') : '未定')}</strong> — ${escapeHtml(r.nextContent || '')}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ==================== 4. 分析ページ ====================
+    function renderAnalyzePage() {
+      const activeProjects = state.projects.filter(p => !p.completedDate);
+      const listEl = document.getElementById('activeProjectsForAnalyze');
+
+      if (!activeProjects.length) {
+        destroyChartArray(analyzeChartInstances);
+        listEl.innerHTML = `<div class="empty-msg">現在「実施中（全体完了日未入力）」の鍛錬プロジェクトはありません。</div>`;
+        document.getElementById('analyzeWorkspace').style.display = 'none';
+        return;
+      }
+
+      document.getElementById('analyzeWorkspace').style.display = 'block';
+      if (!selectedAnalyzeProjectId || !activeProjects.some(p => p.id === selectedAnalyzeProjectId)) {
+        selectedAnalyzeProjectId = activeProjects[0].id;
+      }
+
+      listEl.innerHTML = activeProjects.map(p => {
+        const isSel = p.id === selectedAnalyzeProjectId;
+        const m = calcProjectMetrics(p);
+        return `
+          <div class="card" style="cursor:pointer; border-color:${isSel ? 'var(--accent)' : 'var(--border-dim)'}; background:${isSel ? '#152d52' : 'var(--bg-card)'};" onclick="selectAnalyzeProject('${p.id}')">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <div>
+                <span class="tag">${escapeHtml(p.category)}</span>
+                <strong style="margin-left:4px;">${escapeHtml(p.name)}</strong>
+              </div>
+              <span class="tag mono">${m.rate.toFixed(1)}%</span>
+            </div>
+            <div class="sub-text mono" style="margin-top:4px;">期間：${escapeHtml(p.startDate)} 〜 ${escapeHtml(p.endDate)}</div>
+          </div>
+        `;
+      }).join('');
+
+      renderAnalyzeWorkspace();
+    }
+
+    function selectAnalyzeProject(id) {
+      selectedAnalyzeProjectId = id;
+      renderAnalyzePage();
+    }
+
+    function renderAnalyzeWorkspace() {
+      destroyChartArray(analyzeChartInstances);
+      const proj = state.projects.find(p => p.id === selectedAnalyzeProjectId);
+      const ctrlEl = document.getElementById('analyzeControls');
+      const container = document.getElementById('analyzeChartsContainer');
+      if (!proj) return;
+
+      document.getElementById('analyzeTargetTitle').textContent = `分析：${proj.name}`;
+
+      const showAvgChecked = ctrlEl.querySelector('#toggleLineAvg')?.checked ?? true;
+      ctrlEl.innerHTML = `
+        <label class="check-item" style="background:var(--bg-input); padding:8px 12px; border-radius:8px; border:1px solid var(--border-dim);">
+          <input type="checkbox" id="toggleLineAvg" ${showAvgChecked ? 'checked' : ''} onchange="renderAnalyzeWorkspace()" />
+          <span>折れ線グラフの<strong>平均値ラインを表示する</strong>（OFFで非表示）</span>
+        </label>
+      `;
+      const showAvg = document.getElementById('toggleLineAvg').checked;
+
+      const projRecords = state.records
+        .filter(r => r.projectId === proj.id)
+        .sort((a, b) => a.dt.localeCompare(b.dt));
+
+      const specs = buildProjectChartSpecs(proj, projRecords, `an_${proj.id}`);
+      if (!specs.length) {
+        container.innerHTML = `<div class="empty-msg">このプロジェクトにKPI＆グラフ設定がありません。</div>`;
+        return;
+      }
+
+      container.innerHTML = specs.map(sp => `
+        <div class="chart-box">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+            <strong>${escapeHtml(sp.title)}</strong>
+            <span class="tag mono">${escapeHtml(sp.badgeText)}</span>
+          </div>
+          ${sp.subText ? `<div class="sub-text">${escapeHtml(sp.subText)}</div>` : ''}
+          ${sp.formulaText ? `<div class="formula-box">${escapeHtml(sp.formulaText)}</div>` : ''}
+          <div class="chart-canvas-wrap" style="margin-top:8px;"><canvas id="${sp.canvasId}"></canvas></div>
+        </div>
+      `).join('');
+
+      specs.forEach(sp => {
+        const canvasEl = document.getElementById(sp.canvasId);
+        if (canvasEl) {
+          analyzeChartInstances.push(sp.buildChart(canvasEl, showAvg));
+        }
+      });
+    }
+
+    // ==================== 5. 鍛錬（プロジェクト）完了登録 ====================
+    function renderCompletePage() {
+      const completedProjects = state.projects.filter(p => !!p.completedDate);
+      const sel = document.getElementById('compProjectSelect');
+      const hint = document.getElementById('compNoProjectHint');
+      const editor = document.getElementById('compEditorPanel');
+
+      if (!completedProjects.length) {
+        sel.innerHTML = `<option value="">全体完了日が入ったプロジェクトなし</option>`;
+        hint.style.display = 'block';
+        editor.style.display = 'none';
+        return;
+      }
+
+      hint.style.display = 'none';
+      editor.style.display = 'block';
+      const prev = sel.value;
+      sel.innerHTML = completedProjects.map(p =>
+        `<option value="${p.id}">${escapeHtml(p.name)}（完了日：${escapeHtml(p.completedDate)}）</option>`
+      ).join('');
+      if (prev && completedProjects.some(p => p.id === prev)) {
+        sel.value = prev;
+      }
+      loadCompletionEditor();
+    }
+
+    function loadCompletionEditor() {
+      const projId = document.getElementById('compProjectSelect').value;
+      const proj = state.projects.find(p => p.id === projId);
+      if (!proj) return;
+
+      if (!state.completions[projId]) {
+        state.completions[projId] = {
+          reflection: '',
+          graphComments: {},
+          uploadedToRen: false,
+          uploadedAt: ''
+        };
+      }
+      const comp = state.completions[projId];
+      const metrics = calcProjectMetrics(proj);
+
+      document.getElementById('compEditorTitle').textContent = `完了登録：${proj.name}`;
+      document.getElementById('compDateInput').value = proj.completedDate || '';
+      document.getElementById('compReflectionInput').value = comp.reflection || '';
+
+      document.getElementById('compMetaOverview').innerHTML = `
+        <div><span class="tag">${escapeHtml(proj.category)}</span> <span class="tag mono">完了日：${escapeHtml(proj.completedDate)}</span></div>
+        <div style="margin-top:8px;"><strong>目的：</strong>${escapeHtml(proj.purpose)}</div>
+        <div style="margin-top:4px;"><strong>内容概要：</strong>${escapeHtml(proj.summary)}</div>
+        <div class="sub-text mono" style="margin-top:6px;">
+          鍛錬期間：${escapeHtml(proj.startDate)} 〜 ${escapeHtml(proj.endDate)} ／ 全体KPI進捗：<strong>${metrics.rate.toFixed(1)}%</strong>（${metrics.actualSum}/${metrics.totalKpi}）
+        </div>
+      `;
+
+      const graphsArea = document.getElementById('compGraphsArea');
+      const kpiDefs = proj.kpiDefs || [];
+      if (!kpiDefs.length) {
+        graphsArea.innerHTML = `<div class="sub-text">登録されたグラフはありません。</div>`;
+      } else {
+        graphsArea.innerHTML = kpiDefs.map(k => {
+          const comment = comp.graphComments?.[k.id] || '';
+          return `
+            <div class="card">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <strong>${escapeHtml(k.name)}</strong>
+                <span class="tag">${escapeHtml(k.graphType)}</span>
+              </div>
+              <div class="sub-text" style="margin-top:4px;">ルール：${escapeHtml(k.rule || '特になし')}</div>
+              <div class="field" style="margin-top:8px;">
+                <label>このグラフへのコメント</label>
+                <textarea class="comp-graph-comment" data-kpi-id="${k.id}" placeholder="グラフから読み取れた変化や考察を記入..." oninput="autoSaveCompletionDraft()">${escapeHtml(comment)}</textarea>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      renderCompletionMilestonesRecords(proj);
+    }
+
+    function renderCompletionMilestonesRecords(proj) {
+      const area = document.getElementById('compMilestonesRecordsArea');
+      const milestones = proj.milestones || [];
+      if (!milestones.length) {
+        area.innerHTML = `<div class="sub-text">マイルストーンが登録されていません。</div>`;
+        return;
+      }
+
+      area.innerHTML = milestones.map(m => {
+        const msRecs = state.records.filter(r => r.projectId === proj.id && r.milestoneId === m.id);
+        return `
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+              <strong>マイルストーン：${escapeHtml(m.name)}</strong>
+              <span class="mono sub-text">${escapeHtml(m.start)} 〜 ${escapeHtml(m.end)} / KPI:${m.kpi}</span>
+            </div>
+            ${m.kpiRule ? `<div class="sub-text" style="color:var(--success);">KPIルール：${escapeHtml(m.kpiRule)}</div>` : ''}
+            <div style="margin-top:8px;">
+              ${msRecs.length ? msRecs.map(r => `
+                <div class="sub-box" style="margin-top:6px; padding:8px;">
+                  <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                    <span class="mono sub-text">${escapeHtml(r.dt.replace('T', ' '))}</span>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="inlineEditRecordInCompletion('${r.id}')">記録を編集</button>
+                  </div>
+                  <div style="margin-top:4px; font-size:0.84rem;">${escapeHtml(r.content)}</div>
+                  <div class="sub-text mono" style="margin-top:3px;">KPI実績：${JSON.stringify(r.kpiValues || {})}</div>
+                </div>
+              `).join('') : `<div class="sub-text" style="margin-top:4px;">このマイルストーンに紐づく記録はありません。</div>`}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function inlineEditRecordInCompletion(recId) {
+      const r = state.records.find(x => x.id === recId);
+      if (!r) return;
+      const newContent = prompt('記録内容を編集してください：', r.content);
+      if (newContent === null) return;
+      r.content = newContent.trim();
+      r.updatedAt = new Date().toISOString();
+      persistState();
+      loadCompletionEditor();
+      showToast('記録を更新しました');
+    }
+
+    function updateCompletionDate() {
+      const projId = document.getElementById('compProjectSelect').value;
+      const proj = state.projects.find(p => p.id === projId);
+      if (!proj) return;
+      proj.completedDate = document.getElementById('compDateInput').value || '';
+      proj.updatedAt = new Date().toISOString();
+      persistState();
+      renderCompletePage();
+      showToast('全体完了日を更新しました');
+    }
+
+    function clearCompletionDate() {
+      const projId = document.getElementById('compProjectSelect').value;
+      const proj = state.projects.find(p => p.id === projId);
+      if (!proj) return;
+      proj.completedDate = '';
+      proj.updatedAt = new Date().toISOString();
+      persistState();
+      renderCompletePage();
+      showToast('全体完了日を解除しました');
+    }
+
+    function autoSaveCompletionDraft() {
+      const projId = document.getElementById('compProjectSelect').value;
+      if (!projId || !state.completions[projId]) return;
+      state.completions[projId].reflection = document.getElementById('compReflectionInput').value;
+      const comments = {};
+      document.querySelectorAll('.comp-graph-comment').forEach(ta => {
+        comments[ta.dataset.kpiId] = ta.value;
+      });
+      state.completions[projId].graphComments = comments;
+      persistState();
+    }
+
+    function saveCompletionDraft(notify = false) {
+      autoSaveCompletionDraft();
+      if (notify) showToast('完了登録の下書きを保存しました');
+    }
+
+    function uploadToRen() {
+      const projId = document.getElementById('compProjectSelect').value;
+      const proj = state.projects.find(p => p.id === projId);
+      if (!proj) return;
+      autoSaveCompletionDraft();
+
+      const nowIso = new Date().toISOString();
+      state.completions[projId].uploadedToRen = true;
+      state.completions[projId].uploadedAt = nowIso;
+
+      const existingIdx = state.renEntries.findIndex(e => e.projectId === projId);
+      if (existingIdx !== -1) {
+        state.renEntries[existingIdx].visible = true;
+        state.renEntries[existingIdx].updatedAt = nowIso;
+      } else {
+        state.renEntries.unshift({
+          projectId: projId,
+          visible: true,
+          updatedAt: nowIso
+        });
+      }
+
+      persistState();
+      showToast('「錬」ページへアップロードしました！');
+      switchPage('ren');
+    }
+
+    // ==================== 6. 錬（れん）ページ（一覧はグラフなし・1ページ閲覧はグラフあり） ====================
+    function renderRenPage() {
+      const catSel = document.getElementById('renFilterCategory');
+      const prevCat = catSel.value;
+      const cats = [...new Set([...state.categories, ...state.projects.map(p => p.category).filter(Boolean)])];
+      catSel.innerHTML = `<option value="__ALL__">すべての区分</option>` +
+        cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+      if ([...catSel.options].some(o => o.value === prevCat)) {
+        catSel.value = prevCat;
+      }
+
+      const showHidden = document.getElementById('renShowHidden').checked;
+      const sortOrder = document.getElementById('renSortOrder').value;
+
+      let items = state.renEntries
+        .map(entry => {
+          const proj = state.projects.find(p => p.id === entry.projectId);
+          if (!proj) return null;
+          const comp = state.completions[proj.id] || {};
+          const metrics = calcProjectMetrics(proj);
+          return { entry, proj, comp, metrics };
+        })
+        .filter(Boolean);
+
+      if (catSel.value !== '__ALL__') {
+        items = items.filter(it => it.proj.category === catSel.value);
+      }
+      if (!showHidden) {
+        items = items.filter(it => it.entry.visible !== false);
+      }
+
+      items.sort((a, b) => {
+        switch (sortOrder) {
+          case 'updated_asc': return (a.entry.updatedAt || '').localeCompare(b.entry.updatedAt || '');
+          case 'updated_desc': return (b.entry.updatedAt || '').localeCompare(a.entry.updatedAt || '');
+          case 'completed_asc': return (a.proj.completedDate || '').localeCompare(b.proj.completedDate || '');
+          case 'completed_desc': return (b.proj.completedDate || '').localeCompare(a.proj.completedDate || '');
+          case 'name_asc': return a.proj.name.localeCompare(b.proj.name, 'ja');
+          case 'progress_desc': return b.metrics.rate - a.metrics.rate;
+          default: return 0;
+        }
+      });
+
+      const listEl = document.getElementById('renListContainer');
+      if (!items.length) {
+        listEl.innerHTML = `<div class="panel"><div class="empty-msg">表示対象の鍛錬プロジェクトがありません。「完了登録」からアップロードするか、非表示フィルタを確認してください。</div></div>`;
+        return;
+      }
+
+      listEl.innerHTML = items.map(({ entry, proj, comp, metrics }) => {
+        const isHidden = entry.visible === false;
+        return `
+          <div class="panel" style="opacity:${isHidden ? '0.62' : '1'};">
+            <div class="card-header">
+              <div style="cursor:pointer; flex:1;" onclick="openRenDetail('${proj.id}')">
+                <span class="tag">${escapeHtml(proj.category)}</span>
+                ${comp.uploadedToRen ? `<span class="tag">完了公開済</span>` : `<span class="tag tag-warn">未完了登録</span>`}
+                ${isHidden ? `<span class="overdue-badge">非表示中</span>` : ''}
+                <div class="card-title" style="margin-top:5px; color:var(--accent); text-decoration:underline;">
+                  ${escapeHtml(proj.name)}（タップで1ページ閲覧）
+                </div>
+              </div>
+              <div style="display:flex; flex-wrap:wrap; gap:5px;">
+                <button class="btn btn-outline btn-sm" onclick="openRenDetail('${proj.id}')">1ページ閲覧</button>
+                <button class="btn btn-outline btn-sm" onclick="editProject('${proj.id}'); switchPage('project');">編集</button>
+                <button class="btn btn-outline btn-sm" onclick="toggleRenVisibility('${proj.id}')">${isHidden ? '非表示解除' : '非表示'}</button>
+                <button class="btn btn-danger btn-sm" onclick="deleteProject('${proj.id}')">削除</button>
+              </div>
+            </div>
+            <div class="sub-text">目的：${escapeHtml(proj.purpose)}</div>
+            <div class="sub-text mono" style="margin-top:4px;">
+              期間：${escapeHtml(proj.startDate)} 〜 ${escapeHtml(proj.endDate)}
+              ${proj.completedDate ? `／ 完了日：${escapeHtml(proj.completedDate)}` : ''}
+              ／ 全体KPI進捗：<strong>${metrics.rate.toFixed(1)}%</strong>
+            </div>
+            ${comp.reflection ? `<div class="card" style="margin-top:8px; padding:9px; font-size:0.84rem;"><strong>全体考察：</strong>${escapeHtml(comp.reflection)}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleRenVisibility(projId) {
+      const entry = state.renEntries.find(e => e.projectId === projId);
+      if (!entry) return;
+      entry.visible = entry.visible === false ? true : false;
+      entry.updatedAt = new Date().toISOString();
+      persistState();
+      renderRenPage();
+      showToast(entry.visible ? '非表示を解除しました' : '非表示にしました');
+    }
+
+    function openRenDetail(projId) {
+      destroyChartArray(renModalChartInstances);
+      const proj = state.projects.find(p => p.id === projId);
+      if (!proj) return;
+      const comp = state.completions[projId] || { reflection: '', graphComments: {} };
+      const metrics = calcProjectMetrics(proj);
+      const recs = state.records.filter(r => r.projectId === projId).sort((a, b) => a.dt.localeCompare(b.dt));
+      const chartSpecs = buildProjectChartSpecs(proj, recs, `ren_modal_${proj.id}`);
+
+      const appsHtml = (proj.selectedAppIds || []).map(appId => {
+        for (const l of state.learnings) {
+          const found = (l.applications || []).find(a => a.id === appId);
+          if (found) return `<span class="tag">⚡ ${escapeHtml(found.text)}</span>`;
+        }
+        return '';
+      }).filter(Boolean).join(' ');
+
+      const kpiChartsHtml = chartSpecs.length
+        ? chartSpecs.map(sp => {
+            const cmt = comp.graphComments?.[sp.kpiId] || 'コメントなし';
+            return `
+              <div class="chart-box">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+                  <strong>${escapeHtml(sp.title)}</strong>
+                  <span class="tag mono">${escapeHtml(sp.badgeText)}</span>
+                </div>
+                ${sp.formulaText ? `<div class="formula-box">${escapeHtml(sp.formulaText)}</div>` : ''}
+                <div class="chart-canvas-wrap" style="margin-top:8px;"><canvas id="${sp.canvasId}"></canvas></div>
+                <div style="margin-top:8px; font-size:0.85rem;"><strong>グラフコメント：</strong>${escapeHtml(cmt)}</div>
+              </div>
+            `;
+          }).join('')
+        : `<div class="sub-text">グラフ設定なし</div>`;
+
+      const msHtml = (proj.milestones || []).map(m => {
+        const mRecs = recs.filter(r => r.milestoneId === m.id);
+        return `
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; flex-wrap:wrap;">
+              <strong>${escapeHtml(m.name)}</strong>
+              <span class="mono sub-text">${escapeHtml(m.start)} 〜 ${escapeHtml(m.end)} / KPI:${m.kpi}</span>
+            </div>
+            ${m.kpiRule ? `<div class="sub-text" style="color:var(--success);">ルール：${escapeHtml(m.kpiRule)}</div>` : ''}
+            <div style="margin-top:6px;">
+              ${mRecs.length ? mRecs.map(r => `
+                <div class="sub-text" style="border-left:2px solid var(--accent); padding-left:8px; margin-top:4px;">
+                  <span class="mono">[${escapeHtml(r.dt.replace('T', ' '))}]</span> ${escapeHtml(r.content)}
+                </div>
+              `).join('') : `<div class="sub-text">記録なし</div>`}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('renDetailBody').innerHTML = `
+        <h2 style="margin:0 0 8px; color:var(--accent); font-size:1.25rem;">${escapeHtml(proj.name)}</h2>
+        <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
+          <span class="tag">区分：${escapeHtml(proj.category)}</span>
+          <span class="tag mono">期間：${escapeHtml(proj.startDate)} 〜 ${escapeHtml(proj.endDate)}</span>
+          ${proj.completedDate ? `<span class="tag mono">完了日：${escapeHtml(proj.completedDate)}</span>` : ''}
+          <span class="tag mono">全体KPI進捗：${metrics.rate.toFixed(1)}%（${metrics.actualSum}/${metrics.totalKpi}）</span>
+        </div>
+
+        <div class="card">
+          <div><strong>目的：</strong>${escapeHtml(proj.purpose)}</div>
+          <div style="margin-top:6px;"><strong>内容概要：</strong><br/><span style="white-space:pre-wrap;">${escapeHtml(proj.summary)}</span></div>
+          ${appsHtml ? `<div style="margin-top:8px;"><strong>活用した脳学習：</strong><div style="margin-top:4px; display:flex; flex-wrap:wrap; gap:5px;">${appsHtml}</div></div>` : ''}
+        </div>
+
+        <div class="card">
+          <strong style="color:var(--accent);">全体考察</strong>
+          <p style="margin:6px 0 0; white-space:pre-wrap;">${escapeHtml(comp.reflection || '未記入')}</p>
+        </div>
+
+        <h3 style="font-size:0.98rem; color:var(--accent); margin:12px 0 6px;">作成グラフ・コメント一覧</h3>
+        ${kpiChartsHtml}
+
+        <h3 style="font-size:0.98rem; color:var(--accent); margin:12px 0 6px;">マイルストーン別 記録一覧</h3>
+        ${msHtml || `<div class="sub-text">マイルストーンなし</div>`}
+      `;
+
+      document.getElementById('renDetailModal').classList.add('open');
+
+      chartSpecs.forEach(sp => {
+        const canvasEl = document.getElementById(sp.canvasId);
+        if (canvasEl) {
+          renModalChartInstances.push(sp.buildChart(canvasEl, true));
+        }
+      });
+    }
+
+    function closeRenModal(e) {
+      if (e && e.target !== e.currentTarget) return;
+      destroyChartArray(renModalChartInstances);
+      document.getElementById('renDetailModal').classList.remove('open');
+    }
+
+    // ==================== バックアップ出力・読込 ====================
+    function exportData() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `cortex-forge-backup-${getDeviceDateStr()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('バックアップJSONを出力しました');
+    }
+
+    function importData(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (!parsed || typeof parsed !== 'object') throw new Error('Invalid format');
+          state = {
+            ...createDefaultState(),
+            ...parsed
+          };
+          persistState();
+          renderLearnPage();
+          showToast('バックアップデータを復元しました');
+        } catch (err) {
+          showToast('JSONファイルの読み込みに失敗しました', true);
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    // 初期描画
+    renderLearnPage();
+  </script>
+</body>
+</html>
