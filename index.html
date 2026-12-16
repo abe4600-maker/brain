@@ -23,6 +23,7 @@
       --danger-bg: rgba(255, 77, 109, 0.16);
       --success: #22d3ee;
       --warn: #fbbf24;
+      --select-yellow: #fde047;
       --radius-lg: 14px;
       --radius-md: 10px;
       --radius-sm: 7px;
@@ -295,6 +296,15 @@
       transition: border-color 0.15s, box-shadow 0.15s;
     }
 
+    /* 記録：対象とするプロジェクト選択肢を黄色で視認性向上 */
+    #recProjectSelect,
+    #recProjectSelect option {
+      color: var(--select-yellow);
+      font-weight: 700;
+      background-color: #0b1930;
+      border-color: rgba(253, 224, 71, 0.55);
+    }
+
     input[type="date"],
     input[type="datetime-local"] {
       color-scheme: dark;
@@ -444,7 +454,7 @@
       color: var(--accent);
     }
 
-    /* チェックリスト */
+    /* チェックリスト・本日予定 */
     .check-list {
       display: flex;
       flex-direction: column;
@@ -465,11 +475,34 @@
       cursor: pointer;
     }
 
-    .check-item input {
+    .check-item input[type="checkbox"] {
       width: auto;
       min-height: auto;
       margin-top: 3px;
       accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .today-sched-item {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-dim);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      margin-bottom: 8px;
+    }
+
+    .today-sched-item.done {
+      opacity: 0.58;
+      border-style: dashed;
+    }
+
+    .today-sched-item.done .sched-title {
+      text-decoration: line-through;
+      color: var(--text-muted);
     }
 
     /* サブボックス */
@@ -512,7 +545,7 @@
 
     .chart-canvas-wrap {
       position: relative;
-      height: 230px;
+      height: 235px;
       width: 100%;
     }
 
@@ -520,7 +553,7 @@
       text-align: center;
       color: var(--text-muted);
       font-size: 0.84rem;
-      padding: 20px 10px;
+      padding: 18px 10px;
       border: 1px dashed var(--border-dim);
       border-radius: var(--radius-md);
     }
@@ -608,9 +641,9 @@
 
   <!-- 上部ナビ -->
   <nav class="top-nav" id="topNav">
-    <button class="nav-pill active" data-page="learn" onclick="switchPage('learn')">1. 脳学習・活用</button>
+    <button class="nav-pill" data-page="learn" onclick="switchPage('learn')">1. 脳学習・活用</button>
     <button class="nav-pill" data-page="project" onclick="switchPage('project')">2. 鍛錬設計</button>
-    <button class="nav-pill" data-page="record" onclick="switchPage('record')">3. 鍛錬記録</button>
+    <button class="nav-pill active" data-page="record" onclick="switchPage('record')">3. 鍛錬記録</button>
     <button class="nav-pill" data-page="analyze" onclick="switchPage('analyze')">4. 分析</button>
     <button class="nav-pill" data-page="complete" onclick="switchPage('complete')">5. 完了登録</button>
     <button class="nav-pill" data-page="ren" onclick="switchPage('ren')">6. 錬（れん）</button>
@@ -622,7 +655,7 @@
   <main class="container">
 
     <!-- ==================== 1. 脳学習・活用 ==================== -->
-    <section id="page-learn" class="page active">
+    <section id="page-learn" class="page">
       <div class="panel">
         <div class="panel-title">
           <span>脳学習内容の登録</span>
@@ -737,7 +770,7 @@
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
               <div>
                 <div style="font-size:0.84rem; font-weight:700; color:var(--accent);">KPI数値の複数設定＆グラフ登録</div>
-                <div class="sub-text">グラフ選択肢：折れ線グラフ / 相関図A / 相関図B / 円チャート1〜5</div>
+                <div class="sub-text">折れ線グラフ / 相関図A / 相関図B / 円チャート1〜5（円チャート1〜5は1つの構成割合円チャートに統合表示）</div>
               </div>
               <div style="display:flex; gap:6px;">
                 <button type="button" class="btn btn-outline btn-sm" onclick="renderProjectGraphPreview()">グラフ更新</button>
@@ -832,15 +865,24 @@
       </div>
     </section>
 
-    <!-- ==================== 3. 鍛錬記録 ==================== -->
-    <section id="page-record" class="page">
+    <!-- ==================== 3. 鍛錬記録（初期画面） ==================== -->
+    <section id="page-record" class="page active">
+      <!-- 本日の次回予定一覧（上部表示・未済上位／済下位） -->
+      <div class="panel" id="todaySchedulePanel">
+        <div class="panel-title">
+          <span>本日の次回予定</span>
+          <span class="code" id="todayScheduleBadge">0件</span>
+        </div>
+        <div id="todayScheduleList"></div>
+      </div>
+
       <div class="panel">
         <div class="panel-title">
           <span>鍛錬記録ページ</span>
           <span class="code">DAILY LOG</span>
         </div>
         <div class="field">
-          <label>対象とする鍛錬（プロジェクト）を選択</label>
+          <label style="color:var(--select-yellow); font-weight:700;">対象とするプロジェクト（更新順・黄色表示）</label>
           <select id="recProjectSelect" onchange="onRecProjectChange()"></select>
         </div>
 
@@ -1023,10 +1065,14 @@
           </div>
         </div>
 
-        <div class="check-item" style="margin-top:10px;">
-          <input type="checkbox" id="renShowHidden" onchange="renderRenPage()" />
-          <label for="renShowHidden" style="font-size:0.8rem; color:var(--text-sub); cursor:pointer;">
-            非表示にした鍛錬プロジェクトも表示する（解除可能）
+        <div style="display:flex; flex-direction:column; gap:6px; margin-top:10px;">
+          <label class="check-item">
+            <input type="checkbox" id="renIncludeIncomplete" onchange="renderRenPage()" />
+            <span style="font-size:0.8rem; color:var(--text-sub);">未完の鍛錬プロジェクトも表示する（初期値：完了したもののみ表示）</span>
+          </label>
+          <label class="check-item">
+            <input type="checkbox" id="renShowHidden" onchange="renderRenPage()" />
+            <span style="font-size:0.8rem; color:var(--text-sub);">非表示にした鍛錬プロジェクトも表示する（解除可能）</span>
           </label>
         </div>
       </div>
@@ -1049,13 +1095,13 @@
 
   <!-- 下部固定ナビ -->
   <nav class="bottom-nav">
-    <button class="b-nav-btn active" data-page="learn" onclick="switchPage('learn')">
+    <button class="b-nav-btn" data-page="learn" onclick="switchPage('learn')">
       <span class="ico">01</span><span>学習</span>
     </button>
     <button class="b-nav-btn" data-page="project" onclick="switchPage('project')">
       <span class="ico">02</span><span>設計</span>
     </button>
-    <button class="b-nav-btn" data-page="record" onclick="switchPage('record')">
+    <button class="b-nav-btn active" data-page="record" onclick="switchPage('record')">
       <span class="ico">03</span><span>記録</span>
     </button>
     <button class="b-nav-btn" data-page="analyze" onclick="switchPage('analyze')">
@@ -1081,6 +1127,8 @@
       '円チャート4',
       '円チャート5'
     ];
+    const PIE_TYPES = ['円チャート1', '円チャート2', '円チャート3', '円チャート4', '円チャート5'];
+    const PIE_COLORS = ['#38bdf8', '#22d3ee', '#fbbf24', '#a78bfa', '#34d399', '#f472b6'];
     const DEFAULT_CATEGORIES = ['思考法・認知', '商談・対人', '習慣・行動', '知識構造化'];
 
     let state = loadState();
@@ -1097,7 +1145,8 @@
         projects: [],
         records: [],
         completions: {},
-        renEntries: []
+        renEntries: [],
+        nextScheduleDone: {} // { [recordId]: boolean }
       };
     }
 
@@ -1113,7 +1162,8 @@
           projects: Array.isArray(parsed.projects) ? parsed.projects : def.projects,
           records: Array.isArray(parsed.records) ? parsed.records : def.records,
           completions: parsed.completions && typeof parsed.completions === 'object' ? parsed.completions : def.completions,
-          renEntries: Array.isArray(parsed.renEntries) ? parsed.renEntries : def.renEntries
+          renEntries: Array.isArray(parsed.renEntries) ? parsed.renEntries : def.renEntries,
+          nextScheduleDone: parsed.nextScheduleDone && typeof parsed.nextScheduleDone === 'object' ? parsed.nextScheduleDone : def.nextScheduleDone
         };
       } catch (e) {
         console.error(e);
@@ -1180,8 +1230,16 @@
     }
 
     function dateFromDtLocal(dtStr) {
-      if (!dtStr) return getDeviceDateStr();
+      if (!dtStr) return '';
       return dtStr.slice(0, 10);
+    }
+
+    function getProjectsSortedByUpdated() {
+      return [...state.projects].sort((a, b) => {
+        const ta = a.updatedAt || a.createdAt || '';
+        const tb = b.updatedAt || b.createdAt || '';
+        return tb.localeCompare(ta);
+      });
     }
 
     function switchPage(pageName) {
@@ -1221,7 +1279,7 @@
         projRecords.forEach(r => {
           const val = parseFloat(r.kpiValues?.[k.id]);
           if (!isNaN(val)) {
-            const d = dateFromDtLocal(r.dt);
+            const d = dateFromDtLocal(r.dt) || getDeviceDateStr();
             daySums[d] = (daySums[d] || 0) + val;
           }
         });
@@ -1367,33 +1425,44 @@
         });
       }
 
-      // 3) 円チャート1〜5（各全体％を表示）
-      const pieTypes = ['円チャート1', '円チャート2', '円チャート3', '円チャート4', '円チャート5'];
-      const pieKpis = kpiDefs.filter(k => pieTypes.includes(k.graphType));
-      pieKpis.forEach((k, idx) => {
-        let sumVal = 0;
-        projRecords.forEach(r => {
-          const v = parseFloat(r.kpiValues?.[k.id]);
-          if (!isNaN(v) && v > 0) sumVal += v;
+      // 3) 円チャート1〜5を1つの構成割合円チャートに統合
+      const pieKpis = kpiDefs.filter(k => PIE_TYPES.includes(k.graphType));
+      if (pieKpis.length > 0) {
+        const itemSums = pieKpis.map(k => {
+          let sumVal = 0;
+          projRecords.forEach(r => {
+            const v = parseFloat(r.kpiValues?.[k.id]);
+            if (!isNaN(v) && v > 0) sumVal += v;
+          });
+          return { kpi: k, sumVal };
         });
-        const totalAllKpi = (proj.milestones || []).reduce((s, m) => s + (Number(m.kpi) || 0), 0);
-        const pctOfTotal = totalAllKpi > 0 ? (sumVal / totalAllKpi) * 100 : 0;
-        const remainder = Math.max(0, totalAllKpi - sumVal);
+
+        const totalAll = itemSums.reduce((acc, it) => acc + it.sumVal, 0);
+        const labels = itemSums.map(it => {
+          const pct = totalAll > 0 ? ((it.sumVal / totalAll) * 100).toFixed(1) : '0.0';
+          return `${it.kpi.name} [${it.kpi.graphType}]：${pct}%（${it.sumVal}）`;
+        });
+        const dataVals = itemSums.map(it => it.sumVal);
+        const bgColors = itemSums.map((_, idx) => PIE_COLORS[idx % PIE_COLORS.length]);
+        const subDesc = itemSums.map(it => {
+          const pct = totalAll > 0 ? ((it.sumVal / totalAll) * 100).toFixed(1) : '0.0';
+          return `${it.kpi.name}（${pct}%）`;
+        }).join(' ／ ');
 
         specs.push({
-          kpiId: k.id,
-          canvasId: `${prefix}_pie_${k.id}_${idx}`,
-          title: `${k.graphType}：${k.name}`,
-          badgeText: `全体比：${pctOfTotal.toFixed(1)}%（${sumVal} / 全体${totalAllKpi}）`,
-          subText: k.rule ? `ルール：${k.rule}` : null,
+          kpiId: pieKpis[0].id,
+          canvasId: `${prefix}_pie_unified`,
+          title: `構成割合 円チャート（円チャート1〜5 統合／合計：${totalAll}）`,
+          badgeText: `${pieKpis.length}項目合算`,
+          subText: `内訳割合：${subDesc}`,
           formulaText: null,
           buildChart: (canvasEl) => new Chart(canvasEl, {
             type: 'doughnut',
             data: {
-              labels: [`${k.name}（${pctOfTotal.toFixed(1)}%）`, `全体残り（${Math.max(0, 100 - pctOfTotal).toFixed(1)}%）`],
+              labels,
               datasets: [{
-                data: [sumVal, remainder],
-                backgroundColor: ['#38bdf8', '#162c4d'],
+                data: dataVals,
+                backgroundColor: bgColors,
                 borderColor: '#0c192e',
                 borderWidth: 2
               }]
@@ -1401,11 +1470,16 @@
             options: {
               responsive: true,
               maintainAspectRatio: false,
-              plugins: { legend: { labels: { color: '#e6f1ff' } } }
+              plugins: {
+                legend: {
+                  position: 'bottom',
+                  labels: { color: '#e6f1ff', boxWidth: 12, font: { size: 11 } }
+                }
+              }
             }
           })
         });
-      });
+      }
 
       return specs;
     }
@@ -1889,6 +1963,7 @@
 
       const selectedAppIds = [...document.querySelectorAll('.proj-app-chk:checked')].map(c => c.value);
       const kpiDefs = collectKpiDefs();
+      const nowIso = new Date().toISOString();
 
       if (editId) {
         const idx = state.projects.findIndex(p => p.id === editId);
@@ -1905,7 +1980,7 @@
             selectedAppIds,
             kpiDefs,
             milestones: [...draftMilestones],
-            updatedAt: new Date().toISOString()
+            updatedAt: nowIso
           };
           showToast('鍛錬プロジェクトを更新しました');
         }
@@ -1923,13 +1998,13 @@
           selectedAppIds,
           kpiDefs,
           milestones: [...draftMilestones],
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString()
+          createdAt: nowIso,
+          updatedAt: nowIso
         });
         state.renEntries.unshift({
           projectId: newId,
           visible: true,
-          updatedAt: new Date().toISOString()
+          updatedAt: nowIso
         });
         showToast('鍛錬プロジェクトを作成しました');
       }
@@ -1998,7 +2073,7 @@
         return;
       }
 
-      listEl.innerHTML = state.projects.map(p => {
+      listEl.innerHTML = getProjectsSortedByUpdated().map(p => {
         const metrics = calcProjectMetrics(p);
         const projOver = isOverdue(p.endDate, p.completedDate);
         return `
@@ -2051,21 +2126,88 @@
     }
 
     // ==================== 3. 鍛錬記録 ====================
+    function renderTodaySchedules() {
+      const today = getDeviceDateStr();
+      const listEl = document.getElementById('todayScheduleList');
+      const badgeEl = document.getElementById('todayScheduleBadge');
+
+      const todayItems = state.records
+        .filter(r => r.nextDt && dateFromDtLocal(r.nextDt) === today)
+        .map(r => {
+          const proj = state.projects.find(p => p.id === r.projectId);
+          const done = !!state.nextScheduleDone?.[r.id];
+          return {
+            record: r,
+            projName: proj ? proj.name : '（削除済みプロジェクト）',
+            done
+          };
+        })
+        // 未済を上位、済を下位にソート（同ステータス内は予定日時昇順）
+        .sort((a, b) => {
+          if (a.done !== b.done) return a.done ? 1 : -1;
+          return (a.record.nextDt || '').localeCompare(b.record.nextDt || '');
+        });
+
+      const undoneCount = todayItems.filter(x => !x.done).length;
+      badgeEl.textContent = `未済 ${undoneCount} / 全 ${todayItems.length}件`;
+
+      if (!todayItems.length) {
+        listEl.innerHTML = `<div class="empty-msg">本日（<span class="mono">${today}</span>）が次回予定日となっている予定はありません。</div>`;
+        return;
+      }
+
+      listEl.innerHTML = todayItems.map(({ record: r, projName, done }) => {
+        const timePart = r.nextDt.includes('T') ? r.nextDt.split('T')[1].slice(0, 5) : '';
+        const titleText = r.nextContent ? r.nextContent : `${projName} の次回予定`;
+        return `
+          <div class="today-sched-item ${done ? 'done' : ''}">
+            <label class="check-item" style="flex:1; margin:0;">
+              <input type="checkbox" ${done ? 'checked' : ''} onchange="toggleNextScheduleDone('${r.id}', this.checked)" />
+              <div>
+                <div class="sched-title" style="font-weight:700; font-size:0.88rem;">${escapeHtml(titleText)}</div>
+                <div class="sub-text mono" style="margin-top:2px;">
+                  予定：本日 ${escapeHtml(timePart || '')} ／ <span style="color:var(--select-yellow);">${escapeHtml(projName)}</span>
+                </div>
+              </div>
+            </label>
+            <span class="tag ${done ? '' : 'tag-warn'}">${done ? '済' : '未済'}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleNextScheduleDone(recordId, isDone) {
+      if (!state.nextScheduleDone || typeof state.nextScheduleDone !== 'object') {
+        state.nextScheduleDone = {};
+      }
+      state.nextScheduleDone[recordId] = !!isDone;
+      persistState();
+      renderTodaySchedules();
+      showToast(isDone ? '予定を「済」にしました' : '予定を「未済」に戻しました');
+    }
+
     function renderRecordPage() {
+      renderTodaySchedules();
+
       const sel = document.getElementById('recProjectSelect');
       const prevVal = sel.value;
-      if (!state.projects.length) {
+      const sortedProjects = getProjectsSortedByUpdated();
+
+      if (!sortedProjects.length) {
         sel.innerHTML = `<option value="">鍛錬プロジェクトがありません</option>`;
         document.getElementById('recProjectContext').innerHTML = `<div class="empty-msg">先に「2. 鍛錬設計」でプロジェクトを作成してください。</div>`;
         document.getElementById('recordList').innerHTML = '';
         return;
       }
 
-      sel.innerHTML = state.projects.map(p =>
-        `<option value="${p.id}">${escapeHtml(p.name)}（${escapeHtml(p.category)}）</option>`
+      sel.innerHTML = sortedProjects.map(p =>
+        `<option value="${p.id}">★ ${escapeHtml(p.name)}（${escapeHtml(p.category)}）</option>`
       ).join('');
-      if (prevVal && state.projects.some(p => p.id === prevVal)) {
+
+      if (prevVal && sortedProjects.some(p => p.id === prevVal)) {
         sel.value = prevVal;
+      } else {
+        sel.value = sortedProjects[0].id;
       }
 
       if (!document.getElementById('recEditId').value) {
@@ -2084,7 +2226,7 @@
       ctxEl.innerHTML = `
         <div class="card" style="margin-bottom:0;">
           <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;">
-            <strong>${escapeHtml(proj.name)}</strong>
+            <strong style="color:var(--select-yellow);">${escapeHtml(proj.name)}</strong>
             <span class="tag mono">全体KPI進捗：${metrics.rate.toFixed(1)}%（${metrics.actualSum}/${metrics.totalKpi}）</span>
           </div>
           <div class="sub-text" style="margin-top:4px;">目的：${escapeHtml(proj.purpose)}</div>
@@ -2194,6 +2336,7 @@
         }
       });
 
+      const nowIso = new Date().toISOString();
       if (editId) {
         const idx = state.records.findIndex(r => r.id === editId);
         if (idx !== -1) {
@@ -2207,7 +2350,7 @@
             kpiValues,
             nextDt,
             nextContent,
-            updatedAt: new Date().toISOString()
+            updatedAt: nowIso
           };
         }
       } else {
@@ -2221,15 +2364,16 @@
           kpiValues,
           nextDt,
           nextContent,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString()
+          createdAt: nowIso,
+          updatedAt: nowIso
         });
       }
+
+      proj.updatedAt = nowIso;
 
       let updatedProjCompleted = false;
       if (completedDate) {
         proj.completedDate = completedDate;
-        proj.updatedAt = new Date().toISOString();
         updatedProjCompleted = true;
 
         if (milestoneId && Array.isArray(proj.milestones)) {
@@ -2242,7 +2386,7 @@
 
       persistState();
       resetRecordForm();
-      onRecProjectChange();
+      renderRecordPage();
       if (updatedProjCompleted) {
         showToast(`記録を保存し、プロジェクト完了日を ${completedDate} に更新しました`);
       } else {
@@ -2271,8 +2415,9 @@
     function deleteRecord(recId) {
       if (!confirm('この記録を削除しますか？')) return;
       state.records = state.records.filter(x => x.id !== recId);
+      if (state.nextScheduleDone) delete state.nextScheduleDone[recId];
       persistState();
-      onRecProjectChange();
+      renderRecordPage();
       showToast('記録を削除しました');
     }
 
@@ -2605,7 +2750,7 @@
       switchPage('ren');
     }
 
-    // ==================== 6. 錬（れん）ページ（一覧はグラフなし・1ページ閲覧はグラフあり） ====================
+    // ==================== 6. 錬（れん）ページ（初期値は完了のみ・未完表示切替可・一覧はグラフなし） ====================
     function renderRenPage() {
       const catSel = document.getElementById('renFilterCategory');
       const prevCat = catSel.value;
@@ -2616,6 +2761,7 @@
         catSel.value = prevCat;
       }
 
+      const includeIncomplete = document.getElementById('renIncludeIncomplete').checked;
       const showHidden = document.getElementById('renShowHidden').checked;
       const sortOrder = document.getElementById('renSortOrder').value;
 
@@ -2625,9 +2771,15 @@
           if (!proj) return null;
           const comp = state.completions[proj.id] || {};
           const metrics = calcProjectMetrics(proj);
-          return { entry, proj, comp, metrics };
+          const isCompleted = !!proj.completedDate;
+          return { entry, proj, comp, metrics, isCompleted };
         })
         .filter(Boolean);
+
+      // 初期値は完了したもののみを表示
+      if (!includeIncomplete) {
+        items = items.filter(it => it.isCompleted);
+      }
 
       if (catSel.value !== '__ALL__') {
         items = items.filter(it => it.proj.category === catSel.value);
@@ -2650,18 +2802,19 @@
 
       const listEl = document.getElementById('renListContainer');
       if (!items.length) {
-        listEl.innerHTML = `<div class="panel"><div class="empty-msg">表示対象の鍛錬プロジェクトがありません。「完了登録」からアップロードするか、非表示フィルタを確認してください。</div></div>`;
+        listEl.innerHTML = `<div class="panel"><div class="empty-msg">表示対象の完了済み鍛錬プロジェクトがありません。「未完の鍛錬プロジェクトも表示する」にチェックを入れると未完も確認できます。</div></div>`;
         return;
       }
 
-      listEl.innerHTML = items.map(({ entry, proj, comp, metrics }) => {
+      listEl.innerHTML = items.map(({ entry, proj, comp, metrics, isCompleted }) => {
         const isHidden = entry.visible === false;
         return `
           <div class="panel" style="opacity:${isHidden ? '0.62' : '1'};">
             <div class="card-header">
               <div style="cursor:pointer; flex:1;" onclick="openRenDetail('${proj.id}')">
                 <span class="tag">${escapeHtml(proj.category)}</span>
-                ${comp.uploadedToRen ? `<span class="tag">完了公開済</span>` : `<span class="tag tag-warn">未完了登録</span>`}
+                ${isCompleted ? `<span class="tag mono">完了:${escapeHtml(proj.completedDate)}</span>` : `<span class="tag tag-warn">未完</span>`}
+                ${comp.uploadedToRen ? `<span class="tag">公開済</span>` : ''}
                 ${isHidden ? `<span class="overdue-badge">非表示中</span>` : ''}
                 <div class="card-title" style="margin-top:5px; color:var(--accent); text-decoration:underline;">
                   ${escapeHtml(proj.name)}（タップで1ページ閲覧）
@@ -2677,7 +2830,6 @@
             <div class="sub-text">目的：${escapeHtml(proj.purpose)}</div>
             <div class="sub-text mono" style="margin-top:4px;">
               期間：${escapeHtml(proj.startDate)} 〜 ${escapeHtml(proj.endDate)}
-              ${proj.completedDate ? `／ 完了日：${escapeHtml(proj.completedDate)}` : ''}
               ／ 全体KPI進捗：<strong>${metrics.rate.toFixed(1)}%</strong>
             </div>
             ${comp.reflection ? `<div class="card" style="margin-top:8px; padding:9px; font-size:0.84rem;"><strong>全体考察：</strong>${escapeHtml(comp.reflection)}</div>` : ''}
@@ -2722,6 +2874,7 @@
                   <strong>${escapeHtml(sp.title)}</strong>
                   <span class="tag mono">${escapeHtml(sp.badgeText)}</span>
                 </div>
+                ${sp.subText ? `<div class="sub-text" style="margin-top:4px;">${escapeHtml(sp.subText)}</div>` : ''}
                 ${sp.formulaText ? `<div class="formula-box">${escapeHtml(sp.formulaText)}</div>` : ''}
                 <div class="chart-canvas-wrap" style="margin-top:8px;"><canvas id="${sp.canvasId}"></canvas></div>
                 <div style="margin-top:8px; font-size:0.85rem;"><strong>グラフコメント：</strong>${escapeHtml(cmt)}</div>
@@ -2755,7 +2908,7 @@
         <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
           <span class="tag">区分：${escapeHtml(proj.category)}</span>
           <span class="tag mono">期間：${escapeHtml(proj.startDate)} 〜 ${escapeHtml(proj.endDate)}</span>
-          ${proj.completedDate ? `<span class="tag mono">完了日：${escapeHtml(proj.completedDate)}</span>` : ''}
+          ${proj.completedDate ? `<span class="tag mono">完了日：${escapeHtml(proj.completedDate)}</span>` : `<span class="tag tag-warn">未完</span>`}
           <span class="tag mono">全体KPI進捗：${metrics.rate.toFixed(1)}%（${metrics.actualSum}/${metrics.totalKpi}）</span>
         </div>
 
@@ -2818,7 +2971,7 @@
             ...parsed
           };
           persistState();
-          renderLearnPage();
+          renderRecordPage();
           showToast('バックアップデータを復元しました');
         } catch (err) {
           showToast('JSONファイルの読み込みに失敗しました', true);
@@ -2828,8 +2981,8 @@
       event.target.value = '';
     }
 
-    // 初期描画
-    renderLearnPage();
+    // 初期描画（初期画面は「3. 鍛錬記録」）
+    renderRecordPage();
   </script>
 </body>
 </html>
