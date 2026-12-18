@@ -497,7 +497,7 @@
     }
 
     .today-sched-item.done {
-      opacity: 0.58;
+      opacity: 0.62;
       border-style: dashed;
     }
 
@@ -875,10 +875,10 @@
 
     <!-- ==================== 3. 鍛錬記録（初期画面） ==================== -->
     <section id="page-record" class="page active">
-      <!-- 指定日の次回予定一覧（上部表示・日付指定＆翌日コピー・未済上位／済下位） -->
+      <!-- 指定日の次回予定一覧（未済のみ上部表示・済は最下部へ移動） -->
       <div class="panel" id="todaySchedulePanel">
         <div class="panel-title">
-          <span id="schedulePanelTitle">本日の次回予定</span>
+          <span id="schedulePanelTitle">本日の次回予定（未済）</span>
           <span class="code" id="todayScheduleBadge">0件</span>
         </div>
         <div class="field" style="margin-bottom:10px;">
@@ -970,6 +970,15 @@
           <span class="code" id="recCountBadge">0件</span>
         </div>
         <div id="recordList"></div>
+      </div>
+
+      <!-- 完了済み予定（済）を最下部へ移動 -->
+      <div class="panel" id="doneSchedulePanel">
+        <div class="panel-title">
+          <span id="doneSchedulePanelTitle">完了済み予定（済）</span>
+          <span class="code" id="doneScheduleBadge">0件</span>
+        </div>
+        <div id="doneScheduleList"></div>
       </div>
     </section>
 
@@ -1300,9 +1309,13 @@
       return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
     }
 
-    function dateFromDtLocal(dtStr) {
+    function normalizeDateKey(dtStr) {
       if (!dtStr) return '';
-      return dtStr.slice(0, 10);
+      return String(dtStr).trim().slice(0, 10);
+    }
+
+    function dateFromDtLocal(dtStr) {
+      return normalizeDateKey(dtStr);
     }
 
     function getProjectsSortedByUpdated() {
@@ -2203,6 +2216,31 @@
       renderTodaySchedules();
     }
 
+    function renderScheduleRowHtml(item, targetDate, isToday) {
+      const { record: r, projName, done } = item;
+      const timePart = String(r.nextDt).includes('T') ? r.nextDt.split('T')[1].slice(0, 5) : '';
+      const titleText = r.nextContent ? r.nextContent : `${projName} の次回予定`;
+      const dateLabel = isToday ? '本日' : targetDate;
+      return `
+        <div class="today-sched-item ${done ? 'done' : ''}">
+          <label class="check-item" style="flex:1; margin:0;">
+            <input type="checkbox" ${done ? 'checked' : ''} onchange="toggleNextScheduleDone('${r.id}', this.checked)" />
+            <div>
+              <div class="sched-title" style="font-weight:700; font-size:0.88rem;">${escapeHtml(titleText)}</div>
+              <div class="sub-text mono" style="margin-top:2px;">
+                予定：${escapeHtml(dateLabel)} ${escapeHtml(timePart || '')} ／ <span style="color:var(--select-yellow);">${escapeHtml(projName)}</span>
+              </div>
+            </div>
+          </label>
+          <div class="sched-actions">
+            <button type="button" class="btn btn-outline btn-sm" onclick="copyScheduleToNextDay('${r.id}')">翌日コピー</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="deleteScheduleItem('${r.id}')">削除</button>
+            <span class="tag ${done ? '' : 'tag-warn'}">${done ? '済' : '未済'}</span>
+          </div>
+        </div>
+      `;
+    }
+
     function renderTodaySchedules() {
       const today = getDeviceDateStr();
       const dateInp = document.getElementById('scheduleTargetDate');
@@ -2212,69 +2250,75 @@
       const targetDate = dateInp.value;
       const isToday = targetDate === today;
 
-      document.getElementById('schedulePanelTitle').textContent = isToday
-        ? '本日の次回予定'
-        : `指定日（${targetDate}）の次回予定`;
-
       const listEl = document.getElementById('todayScheduleList');
       const badgeEl = document.getElementById('todayScheduleBadge');
+      const doneListEl = document.getElementById('doneScheduleList');
+      const doneBadgeEl = document.getElementById('doneScheduleBadge');
+      const donePanelEl = document.getElementById('doneSchedulePanel');
+      const recordSection = document.getElementById('page-record');
 
+      if (donePanelEl && recordSection && donePanelEl.parentElement === recordSection) {
+        recordSection.appendChild(donePanelEl);
+      }
+
+      const doneMap = state.nextScheduleDone || {};
       const matchedItems = state.records
-        .filter(r => r.nextDt && dateFromDtLocal(r.nextDt) === targetDate)
+        .filter(r => r.nextDt && normalizeDateKey(r.nextDt) === targetDate)
         .map(r => {
           const proj = state.projects.find(p => p.id === r.projectId);
-          const done = !!state.nextScheduleDone?.[r.id];
           return {
             record: r,
             projName: proj ? proj.name : '（削除済みプロジェクト）',
-            done
+            done: Boolean(doneMap[r.id])
           };
         })
-        // 未済を上位、済を下位にソート（同ステータス内は予定日時昇順）
-        .sort((a, b) => {
-          if (a.done !== b.done) return a.done ? 1 : -1;
-          return (a.record.nextDt || '').localeCompare(b.record.nextDt || '');
-        });
+        .sort((a, b) => String(a.record.nextDt).localeCompare(String(b.record.nextDt)));
 
-      const undoneCount = matchedItems.filter(x => !x.done).length;
-      badgeEl.textContent = `未済 ${undoneCount} / 全 ${matchedItems.length}件`;
+      const undoneItems = matchedItems.filter(x => !x.done);
+      const doneItems = matchedItems.filter(x => x.done);
 
-      if (!matchedItems.length) {
-        listEl.innerHTML = `<div class="empty-msg"><span class="mono">${targetDate}</span> が次回予定日となっている予定はありません。</div>`;
-        return;
+      document.getElementById('schedulePanelTitle').textContent = isToday
+        ? '本日の次回予定（未済）'
+        : `指定日（${targetDate}）の次回予定（未済）`;
+      badgeEl.textContent = `${undoneItems.length}件`;
+
+      if (!undoneItems.length) {
+        listEl.innerHTML = `<div class="empty-msg"><span class="mono">${targetDate}</span> の未済の予定はありません。</div>`;
+      } else {
+        listEl.innerHTML = undoneItems.map(item => renderScheduleRowHtml(item, targetDate, isToday)).join('');
       }
 
-      listEl.innerHTML = matchedItems.map(({ record: r, projName, done }) => {
-        const timePart = r.nextDt.includes('T') ? r.nextDt.split('T')[1].slice(0, 5) : '';
-        const titleText = r.nextContent ? r.nextContent : `${projName} の次回予定`;
-        const dateLabel = isToday ? '本日' : targetDate;
-        return `
-          <div class="today-sched-item ${done ? 'done' : ''}">
-            <label class="check-item" style="flex:1; margin:0;">
-              <input type="checkbox" ${done ? 'checked' : ''} onchange="toggleNextScheduleDone('${r.id}', this.checked)" />
-              <div>
-                <div class="sched-title" style="font-weight:700; font-size:0.88rem;">${escapeHtml(titleText)}</div>
-                <div class="sub-text mono" style="margin-top:2px;">
-                  予定：${escapeHtml(dateLabel)} ${escapeHtml(timePart || '')} ／ <span style="color:var(--select-yellow);">${escapeHtml(projName)}</span>
-                </div>
-              </div>
-            </label>
-            <div class="sched-actions">
-              <button type="button" class="btn btn-outline btn-sm" onclick="copyScheduleToNextDay('${r.id}')">翌日コピー</button>
-              <span class="tag ${done ? '' : 'tag-warn'}">${done ? '済' : '未済'}</span>
-            </div>
-          </div>
-        `;
-      }).join('');
+      document.getElementById('doneSchedulePanelTitle').textContent = isToday
+        ? '本日の完了済み予定（済）'
+        : `指定日（${targetDate}）の完了済み予定（済）`;
+      doneBadgeEl.textContent = `${doneItems.length}件`;
+
+      if (donePanelEl) {
+        donePanelEl.style.display = doneItems.length ? 'block' : 'none';
+        doneListEl.innerHTML = doneItems.map(item => renderScheduleRowHtml(item, targetDate, isToday)).join('');
+      }
+    }
+
+    function deleteScheduleItem(recordId) {
+      if (!confirm('この予定を削除しますか？（記録本体は残ります）')) return;
+      const rec = state.records.find(r => r.id === recordId);
+      if (!rec) return;
+      rec.nextDt = '';
+      rec.nextContent = '';
+      rec.updatedAt = new Date().toISOString();
+      if (state.nextScheduleDone) delete state.nextScheduleDone[recordId];
+      persistState();
+      renderRecordPage();
+      showToast('予定を削除しました');
     }
 
     function copyScheduleToNextDay(sourceRecordId) {
       const src = state.records.find(r => r.id === sourceRecordId);
       if (!src) return;
-      const baseDate = dateFromDtLocal(src.nextDt) || getDeviceDateStr();
+      const baseDate = normalizeDateKey(src.nextDt) || getDeviceDateStr();
       const nextDayStr = shiftDateStr(baseDate, 1);
-      const timePart = (src.nextDt && src.nextDt.includes('T'))
-        ? src.nextDt.split('T')[1].slice(0, 5)
+      const timePart = (src.nextDt && String(src.nextDt).includes('T'))
+        ? String(src.nextDt).split('T')[1].slice(0, 5)
         : getDeviceDateTimeLocal().split('T')[1].slice(0, 5);
       const nextDtValue = `${nextDayStr}T${timePart}`;
       const nowIso = new Date().toISOString();
@@ -2305,10 +2349,10 @@
       if (!state.nextScheduleDone || typeof state.nextScheduleDone !== 'object') {
         state.nextScheduleDone = {};
       }
-      state.nextScheduleDone[recordId] = !!isDone;
+      state.nextScheduleDone[recordId] = Boolean(isDone);
       persistState();
       renderTodaySchedules();
-      showToast(isDone ? '予定を「済」にしました' : '予定を「未済」に戻しました');
+      showToast(isDone ? '予定を「済」にして最下部へ移動しました' : '予定を「未済」に戻しました');
     }
 
     function renderRecordPage() {
