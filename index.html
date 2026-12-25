@@ -297,7 +297,9 @@
     }
 
     #recProjectSelect,
-    #recProjectSelect option {
+    #recProjectSelect option,
+    #analyzeProjectSelect,
+    #analyzeProjectSelect option {
       color: var(--select-yellow);
       font-weight: 700;
       background-color: #0b1930;
@@ -998,16 +1000,22 @@
     <section id="page-analyze" class="page">
       <div class="panel">
         <div class="panel-title">
-          <span>実施中 鍛錬プロジェクト一覧（選択して分析）</span>
+          <span>実施中 鍛錬プロジェクト選択</span>
           <span class="code">ANALYTICS</span>
         </div>
-        <div class="field" style="margin-bottom:10px;">
-          <label>区分で絞り込み</label>
-          <select id="analyzeFilterCategory" onchange="renderAnalyzePage()">
-            <option value="__ALL__">すべての区分</option>
-          </select>
+        <div class="form-grid two-col">
+          <div class="field">
+            <label>区分で絞り込み</label>
+            <select id="analyzeFilterCategory" onchange="renderAnalyzePage()">
+              <option value="__ALL__">すべての区分</option>
+            </select>
+          </div>
+          <div class="field">
+            <label style="color:var(--select-yellow); font-weight:700;">分析するプロジェクト（プルダウン選択）</label>
+            <select id="analyzeProjectSelect" onchange="selectAnalyzeProject(this.value)"></select>
+          </div>
         </div>
-        <div id="activeProjectsForAnalyze"></div>
+        <div id="analyzeSelectedSummary" style="margin-top:10px;"></div>
       </div>
 
       <div class="panel" id="analyzeWorkspace">
@@ -2787,35 +2795,43 @@
         activeProjects = activeProjects.filter(p => p.category === catSel.value);
       }
 
-      const listEl = document.getElementById('activeProjectsForAnalyze');
+      const projSel = document.getElementById('analyzeProjectSelect');
+      const summaryEl = document.getElementById('analyzeSelectedSummary');
+
       if (!activeProjects.length) {
         destroyChartArray(analyzeChartInstances);
-        listEl.innerHTML = `<div class="empty-msg">該当する「実施中（全体完了日未入力）」の鍛錬プロジェクトはありません。</div>`;
+        projSel.innerHTML = `<option value="">該当する実施中プロジェクトなし</option>`;
+        projSel.disabled = true;
+        summaryEl.innerHTML = `<div class="empty-msg">該当する「実施中（全体完了日未入力）」の鍛錬プロジェクトはありません。</div>`;
         document.getElementById('analyzeWorkspace').style.display = 'none';
         return;
       }
 
+      projSel.disabled = false;
       document.getElementById('analyzeWorkspace').style.display = 'block';
       if (!selectedAnalyzeProjectId || !activeProjects.some(p => p.id === selectedAnalyzeProjectId)) {
         selectedAnalyzeProjectId = activeProjects[0].id;
       }
 
-      listEl.innerHTML = activeProjects.map(p => {
-        const isSel = p.id === selectedAnalyzeProjectId;
+      projSel.innerHTML = activeProjects.map(p => {
         const m = calcProjectMetrics(p);
-        return `
-          <div class="card" style="cursor:pointer; border-color:${isSel ? 'var(--accent)' : 'var(--border-dim)'}; background:${isSel ? '#152d52' : 'var(--bg-card)'};" onclick="selectAnalyzeProject('${p.id}')">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-              <div>
-                <span class="tag">${escapeHtml(p.category)}</span>
-                <strong style="margin-left:4px;">${escapeHtml(p.name)}</strong>
-              </div>
-              <span class="tag mono">${m.rate.toFixed(1)}%</span>
-            </div>
-            <div class="sub-text mono" style="margin-top:4px;">期間：${escapeHtml(p.startDate)} 〜 ${escapeHtml(p.endDate)}</div>
-          </div>
-        `;
+        return `<option value="${p.id}" ${p.id === selectedAnalyzeProjectId ? 'selected' : ''}>${escapeHtml(p.name)}（${escapeHtml(p.category)} / ${m.rate.toFixed(1)}%）</option>`;
       }).join('');
+
+      const curProj = activeProjects.find(p => p.id === selectedAnalyzeProjectId) || activeProjects[0];
+      const curM = calcProjectMetrics(curProj);
+      summaryEl.innerHTML = `
+        <div class="card" style="margin-bottom:0; border-color:var(--accent); background:#152d52;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <div>
+              <span class="tag">${escapeHtml(curProj.category)}</span>
+              <strong style="margin-left:4px; color:var(--select-yellow);">${escapeHtml(curProj.name)}</strong>
+            </div>
+            <span class="tag mono">進捗 ${curM.rate.toFixed(1)}%（${curM.actualSum}/${curM.totalKpi}）</span>
+          </div>
+          <div class="sub-text mono" style="margin-top:4px;">期間：${escapeHtml(curProj.startDate)} 〜 ${escapeHtml(curProj.endDate)}</div>
+        </div>
+      `;
 
       renderAnalyzeWorkspace();
     }
