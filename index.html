@@ -2302,9 +2302,20 @@
       const sel = document.getElementById('scheduleFilterProject');
       if (!sel) return;
       const prev = sel.value;
-      const sorted = getProjectsSortedByUpdated();
+      const targetDate = document.getElementById('scheduleTargetDate')?.value || getDeviceDateStr();
+
+      const projIdsWithSchedule = new Set(
+        state.records
+          .filter(r => r.nextDt && normalizeDateKey(r.nextDt) === targetDate)
+          .map(r => r.projectId)
+      );
+
+      const projectsWithSchedule = getProjectsSortedByUpdated()
+        .filter(p => projIdsWithSchedule.has(p.id));
+
       sel.innerHTML = `<option value="__ALL__">すべてのプロジェクト</option>` +
-        sorted.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('');
+        projectsWithSchedule.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('');
+
       if (prev && [...sel.options].some(o => o.value === prev)) {
         sel.value = prev;
       } else {
