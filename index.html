@@ -296,7 +296,6 @@
       transition: border-color 0.15s, box-shadow 0.15s;
     }
 
-    /* 記録：対象とするプロジェクト選択肢を黄色で視認性向上 */
     #recProjectSelect,
     #recProjectSelect option {
       color: var(--select-yellow);
@@ -347,6 +346,11 @@
     }
 
     .btn:active { transform: scale(0.98); }
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+    }
 
     .btn-outline {
       background: var(--bg-input);
@@ -778,7 +782,7 @@
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
               <div>
                 <div style="font-size:0.84rem; font-weight:700; color:var(--accent);">KPI数値の複数設定＆グラフ登録</div>
-                <div class="sub-text">折れ線グラフ / 相関図A / 相関図B / 円チャート1〜5（円チャート1〜5は1つの構成割合円チャートに統合表示）</div>
+                <div class="sub-text">折れ線グラフ / 棒グラフ（データA・B・C統合） / 相関図A・B / 円チャート1〜5</div>
               </div>
               <div style="display:flex; gap:6px;">
                 <button type="button" class="btn btn-outline btn-sm" onclick="renderProjectGraphPreview()">グラフ更新</button>
@@ -881,11 +885,19 @@
           <span id="schedulePanelTitle">本日の次回予定（未済）</span>
           <span class="code" id="todayScheduleBadge">0件</span>
         </div>
-        <div class="field" style="margin-bottom:10px;">
-          <label>確認する日付を指定（初期値：本日・先の日付も選択可）</label>
-          <div class="date-row">
-            <input type="date" id="scheduleTargetDate" onclick="tryOpenPicker(this)" onchange="renderTodaySchedules()" />
-            <button type="button" class="btn btn-outline btn-sm" onclick="setScheduleDateToToday()">本日</button>
+        <div class="form-grid two-col" style="margin-bottom:10px;">
+          <div class="field">
+            <label>確認する日付を指定（初期値：本日・先の日付も選択可）</label>
+            <div class="date-row">
+              <input type="date" id="scheduleTargetDate" onclick="tryOpenPicker(this)" onchange="renderTodaySchedules()" />
+              <button type="button" class="btn btn-outline btn-sm" onclick="setScheduleDateToToday()">本日</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>プロジェクトで絞り込み</label>
+            <select id="scheduleFilterProject" onchange="renderTodaySchedules()">
+              <option value="__ALL__">すべてのプロジェクト</option>
+            </select>
           </div>
         </div>
         <div id="todayScheduleList"></div>
@@ -1150,6 +1162,9 @@
     const STORAGE_KEY = 'CORTEX_FORGE_V1_DATA';
     const GRAPH_TYPES = [
       '折れ線グラフ',
+      '棒グラフ（データA）',
+      '棒グラフ（データB）',
+      '棒グラフ（データC）',
       '相関図A',
       '相関図B',
       '円チャート1',
@@ -1158,6 +1173,7 @@
       '円チャート4',
       '円チャート5'
     ];
+    const BAR_ABC_TYPES = ['棒グラフ（データA）', '棒グラフ（データB）', '棒グラフ（データC）'];
     const PIE_TYPES = ['円チャート1', '円チャート2', '円チャート3', '円チャート4', '円チャート5'];
     const PIE_COLORS = ['#38bdf8', '#22d3ee', '#fbbf24', '#a78bfa', '#34d399', '#f472b6'];
     const DEFAULT_CATEGORIES = ['思考法・認知', '商談・対人', '習慣・行動', '知識構造化'];
@@ -1178,6 +1194,7 @@
         completions: {},
         renEntries: [],
         nextScheduleDone: {},
+        nextDayCopied: {},
         lastUpdatedAt: ''
       };
     }
@@ -1196,6 +1213,7 @@
           completions: parsed.completions && typeof parsed.completions === 'object' ? parsed.completions : def.completions,
           renEntries: Array.isArray(parsed.renEntries) ? parsed.renEntries : def.renEntries,
           nextScheduleDone: parsed.nextScheduleDone && typeof parsed.nextScheduleDone === 'object' ? parsed.nextScheduleDone : def.nextScheduleDone,
+          nextDayCopied: parsed.nextDayCopied && typeof parsed.nextDayCopied === 'object' ? parsed.nextDayCopied : def.nextDayCopied,
           lastUpdatedAt: typeof parsed.lastUpdatedAt === 'string' ? parsed.lastUpdatedAt : def.lastUpdatedAt
         };
       } catch (e) {
@@ -1355,6 +1373,70 @@
     function buildProjectChartSpecs(proj, projRecords, prefix) {
       const kpiDefs = proj.kpiDefs || [];
       const specs = [];
+
+      // 0) 棒グラフ（データA・データB・データC の各トータルを1グラフに並べて表示）
+      const barKpis = kpiDefs.filter(k => BAR_ABC_TYPES.includes(k.graphType));
+      if (barKpis.length > 0) {
+        const slots = [
+          { type: '棒グラフ（データA）', label: 'データA', color: '#38bdf8' },
+          { type: '棒グラフ（データB）', label: 'データB', color: '#22d3ee' },
+          { type: '棒グラフ（データC）', label: 'データC', color: '#fbbf24' }
+        ];
+        const slotTotals = slots.map(sl => {
+          const matchedDefs = kpiDefs.filter(k => k.graphType === sl.type);
+          let total = 0;
+          matchedDefs.forEach(k => {
+            projRecords.forEach(r => {
+              const v = parseFloat(r.kpiValues?.[k.id]);
+              if (!isNaN(v)) total += v;
+            });
+          });
+          const names = matchedDefs.map(k => k.name).join('・');
+          return {
+            ...sl,
+            count: matchedDefs.length,
+            total,
+            names
+          };
+        });
+
+        const totalABC = slotTotals.reduce((s, x) => s + x.total, 0);
+        const summaryText = slotTotals
+          .map(x => `${x.label}${x.names ? `(${x.names})` : ''}：${x.total}`)
+          .join(' ／ ');
+
+        specs.push({
+          kpiId: barKpis[0].id,
+          canvasId: `${prefix}_bar_abc`,
+          title: `棒グラフ：データA・B・C トータル比較（合計：${totalABC}）`,
+          badgeText: `3項目比較`,
+          subText: summaryText,
+          formulaText: null,
+          buildChart: (canvasEl) => new Chart(canvasEl, {
+            type: 'bar',
+            data: {
+              labels: slotTotals.map(x => x.names ? `${x.label}（${x.names}）` : x.label),
+              datasets: [{
+                label: 'トータル値',
+                data: slotTotals.map(x => x.total),
+                backgroundColor: slotTotals.map(x => x.color),
+                borderColor: '#0c192e',
+                borderWidth: 1.5,
+                borderRadius: 6
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: { legend: { display: false } },
+              scales: {
+                x: { ticks: { color: '#e6f1ff' }, grid: { color: 'rgba(56,189,248,0.1)' } },
+                y: { ticks: { color: '#8fb3db' }, grid: { color: 'rgba(56,189,248,0.1)' } }
+              }
+            }
+          })
+        });
+      }
 
       // 1) 折れ線グラフ（同日合算）
       const lineKpis = kpiDefs.filter(k => k.graphType === '折れ線グラフ');
@@ -2216,8 +2298,22 @@
       renderTodaySchedules();
     }
 
+    function populateScheduleFilterProjects() {
+      const sel = document.getElementById('scheduleFilterProject');
+      if (!sel) return;
+      const prev = sel.value;
+      const sorted = getProjectsSortedByUpdated();
+      sel.innerHTML = `<option value="__ALL__">すべてのプロジェクト</option>` +
+        sorted.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('');
+      if (prev && [...sel.options].some(o => o.value === prev)) {
+        sel.value = prev;
+      } else {
+        sel.value = '__ALL__';
+      }
+    }
+
     function renderScheduleRowHtml(item, targetDate, isToday) {
-      const { record: r, projName, done } = item;
+      const { record: r, projName, done, alreadyCopied } = item;
       const timePart = String(r.nextDt).includes('T') ? r.nextDt.split('T')[1].slice(0, 5) : '';
       const titleText = r.nextContent ? r.nextContent : `${projName} の次回予定`;
       const dateLabel = isToday ? '本日' : targetDate;
@@ -2233,7 +2329,7 @@
             </div>
           </label>
           <div class="sched-actions">
-            <button type="button" class="btn btn-outline btn-sm" onclick="copyScheduleToNextDay('${r.id}')">翌日コピー</button>
+            <button type="button" class="btn btn-outline btn-sm" ${alreadyCopied ? 'disabled' : ''} onclick="copyScheduleToNextDay('${r.id}')">${alreadyCopied ? 'コピー済' : '翌日コピー'}</button>
             <button type="button" class="btn btn-danger btn-sm" onclick="deleteScheduleItem('${r.id}')">削除</button>
             <span class="tag ${done ? '' : 'tag-warn'}">${done ? '済' : '未済'}</span>
           </div>
@@ -2242,12 +2338,14 @@
     }
 
     function renderTodaySchedules() {
+      populateScheduleFilterProjects();
       const today = getDeviceDateStr();
       const dateInp = document.getElementById('scheduleTargetDate');
       if (!dateInp.value) {
         dateInp.value = today;
       }
       const targetDate = dateInp.value;
+      const filterProjId = document.getElementById('scheduleFilterProject')?.value || '__ALL__';
       const isToday = targetDate === today;
 
       const listEl = document.getElementById('todayScheduleList');
@@ -2262,14 +2360,21 @@
       }
 
       const doneMap = state.nextScheduleDone || {};
+      const copiedMap = state.nextDayCopied || {};
+
       const matchedItems = state.records
-        .filter(r => r.nextDt && normalizeDateKey(r.nextDt) === targetDate)
+        .filter(r => {
+          if (!r.nextDt || normalizeDateKey(r.nextDt) !== targetDate) return false;
+          if (filterProjId !== '__ALL__' && r.projectId !== filterProjId) return false;
+          return true;
+        })
         .map(r => {
           const proj = state.projects.find(p => p.id === r.projectId);
           return {
             record: r,
             projName: proj ? proj.name : '（削除済みプロジェクト）',
-            done: Boolean(doneMap[r.id])
+            done: Boolean(doneMap[r.id]),
+            alreadyCopied: Boolean(copiedMap[r.id])
           };
         })
         .sort((a, b) => String(a.record.nextDt).localeCompare(String(b.record.nextDt)));
@@ -2313,6 +2418,14 @@
     }
 
     function copyScheduleToNextDay(sourceRecordId) {
+      if (!state.nextDayCopied || typeof state.nextDayCopied !== 'object') {
+        state.nextDayCopied = {};
+      }
+      if (state.nextDayCopied[sourceRecordId]) {
+        showToast('翌日コピーは一度しかできません', true);
+        return;
+      }
+
       const src = state.records.find(r => r.id === sourceRecordId);
       if (!src) return;
       const baseDate = normalizeDateKey(src.nextDt) || getDeviceDateStr();
@@ -2326,8 +2439,9 @@
       const proj = state.projects.find(p => p.id === src.projectId);
       if (proj) proj.updatedAt = nowIso;
 
+      const copiedRecordId = uid('rec');
       state.records.unshift({
-        id: uid('rec'),
+        id: copiedRecordId,
         projectId: src.projectId,
         dt: getDeviceDateTimeLocal(),
         milestoneId: src.milestoneId || '',
@@ -2336,9 +2450,12 @@
         kpiValues: {},
         nextDt: nextDtValue,
         nextContent: src.nextContent || '',
+        copiedFromRecordId: sourceRecordId,
         createdAt: nowIso,
         updatedAt: nowIso
       });
+
+      state.nextDayCopied[sourceRecordId] = copiedRecordId;
 
       persistState();
       renderRecordPage();
@@ -2583,8 +2700,15 @@
 
     function deleteRecord(recId) {
       if (!confirm('この記録を削除しますか？')) return;
+      const deleted = state.records.find(r => r.id === recId);
       state.records = state.records.filter(x => x.id !== recId);
       if (state.nextScheduleDone) delete state.nextScheduleDone[recId];
+      if (state.nextDayCopied) {
+        delete state.nextDayCopied[recId];
+        if (deleted?.copiedFromRecordId) {
+          delete state.nextDayCopied[deleted.copiedFromRecordId];
+        }
+      }
       persistState();
       renderRecordPage();
       showToast('記録を削除しました');
@@ -2935,7 +3059,7 @@
       switchPage('ren');
     }
 
-    // ==================== 6. 錬（れん）ページ（初期値は完了のみ・未完表示切替可・一覧はグラフなし） ====================
+    // ==================== 6. 錬（れん）ページ ====================
     function renderRenPage() {
       const catSel = document.getElementById('renFilterCategory');
       const prevCat = catSel.value;
