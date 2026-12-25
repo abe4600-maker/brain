@@ -896,7 +896,7 @@
             </div>
           </div>
           <div class="field">
-            <label>プロジェクトで絞り込み</label>
+            <label>プロジェクトで絞り込み（未済予定ありのみ）</label>
             <select id="scheduleFilterProject" onchange="renderTodaySchedules()">
               <option value="__ALL__">すべてのプロジェクト</option>
             </select>
@@ -2311,18 +2311,20 @@
       if (!sel) return;
       const prev = sel.value;
       const targetDate = document.getElementById('scheduleTargetDate')?.value || getDeviceDateStr();
+      const doneMap = state.nextScheduleDone || {};
 
-      const projIdsWithSchedule = new Set(
+      // 指定日（初期値：本日）に「未済」の予定が存在するプロジェクトIDを抽出
+      const projIdsWithUndoneSchedule = new Set(
         state.records
-          .filter(r => r.nextDt && normalizeDateKey(r.nextDt) === targetDate)
+          .filter(r => r.nextDt && normalizeDateKey(r.nextDt) === targetDate && !doneMap[r.id])
           .map(r => r.projectId)
       );
 
-      const projectsWithSchedule = getProjectsSortedByUpdated()
-        .filter(p => projIdsWithSchedule.has(p.id));
+      const projectsWithUndoneSchedule = getProjectsSortedByUpdated()
+        .filter(p => projIdsWithUndoneSchedule.has(p.id));
 
       sel.innerHTML = `<option value="__ALL__">すべてのプロジェクト</option>` +
-        projectsWithSchedule.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('');
+        projectsWithUndoneSchedule.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('');
 
       if (prev && [...sel.options].some(o => o.value === prev)) {
         sel.value = prev;
